@@ -204,14 +204,20 @@ jobs:
     name: Integration (backend + mock portal + extension)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      STACK_DIR: ${{ runner.temp }}/stack
-      DATABASE_URL: sqlite:///${{ runner.temp }}/stack/marks.db
-      ARTIFACTS_DIR: ${{ runner.temp }}/stack/artifacts
-      PORTAL_DB: ${{ runner.temp }}/stack/portal.db
-      MEV_TEST_SCRATCH: ${{ runner.temp }}/mev
     steps:
       - uses: actions/checkout@v7
+
+      # The runner context is not available in a job-level env block, so the
+      # scratch paths are exported for the later steps from inside a step.
+      - name: Set scratch paths
+        run: |
+          {
+            echo "STACK_DIR=$RUNNER_TEMP/stack"
+            echo "DATABASE_URL=sqlite:///$RUNNER_TEMP/stack/marks.db"
+            echo "ARTIFACTS_DIR=$RUNNER_TEMP/stack/artifacts"
+            echo "PORTAL_DB=$RUNNER_TEMP/stack/portal.db"
+            echo "MEV_TEST_SCRATCH=$RUNNER_TEMP/mev"
+          } >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v7
         with:
