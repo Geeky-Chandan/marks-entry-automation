@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Recorded Marks - {{ sheet.code }}{% endblock %}
+{% block content %}
+<h2 class="page-title">Recorded Marks &mdash; {{ sheet.code }}</h2>
+{% if rows %}
+<table class="grid" id="records-table">
+  <tr>
+    <th style="width:50px">Sr.</th>
+    <th style="width:150px">Enrollment No.</th>
+    <th>Candidate Name</th>
+    <th style="width:80px">Marks</th>
+    <th style="width:130px">Reference</th>
+    <th style="width:150px">Submitted At</th>
+  </tr>
+  {% for row in rows %}
+  <tr data-enrollment="{{ row.enrollment_no }}">
+    <td>{{ loop.index }}</td>
+    <td>{{ row.enrollment_no }}</td>
+    <td>{{ row.name }}</td>
+    <td class="marks"><b>{{ row.marks }}</b></td>
+    <td>{{ row.reference }}</td>
+    <td>{{ row.submitted_at }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="notice">No marks have been recorded for this sheet yet.</div>
+{% endif %}
+<div class="toolbar"><a href="/courses">&laquo; Back to Mark Sheets</a></div>
+{% endblock %}

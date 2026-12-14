@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+*.db
+backend/artifacts/uploads/*
+backend/artifacts/screenshots/*
+backend/artifacts/reports/*
+!backend/artifacts/**/.gitkeep
+.DS_Store
+.env
+*.local
+
+# Test and build leftovers
+extension/.chrome-profile/
+extension/dist/
+backend/.last_batch
+backend/artifacts/branding/*
+*.tgz
+*.log
+
+# SQLite side files (WAL mode)
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Screenshots extension/test_extension_e2e.py writes to the working directory
+/extension-*.png

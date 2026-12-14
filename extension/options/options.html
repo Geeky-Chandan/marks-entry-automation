@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="options.css" />
+    <title>Marks Entry Assistant - Options</title>
+  </head>
+  <body>
+    <header class="head">
+      <div class="seal">IA</div>
+      <div>
+        <h1>Marks Entry Assistant · Options</h1>
+        <p class="sub">Settings are stored in this browser profile only.</p>
+      </div>
+    </header>
+    <main>
+      <form id="settings">
+        <label for="api-base">Backend address</label>
+        <input id="api-base" type="text" placeholder="http://localhost:8000" />
+        <p class="hint">The marks entry server the extension signs in to and reports every fill to.</p>
+
+        <label for="typing-delay">Typing delay per character (ms)</label>
+        <input id="typing-delay" type="number" min="0" max="1000" step="10" />
+        <p class="hint">0 sets each mark at once. 30–80 ms types like a person, for portals that watch keystrokes.</p>
+
+        <label class="check"><input id="auto-resume" type="checkbox" /> Resume automatically after I sign in to the portal again</label>
+        <p class="hint">When the portal session expires the run pauses. With this on, filling continues as soon as the tab is back on the sheet.</p>
+
+        <button id="save" class="primary" type="submit">Save settings</button>
+        <p id="saved" class="hint" role="status"></p>
+      </form>
+
+      <h2>Portal access</h2>
+      <div class="panel">
+        <div id="access-info" class="panel-body">Checking…</div>
+      </div>
+      <label for="origin">Portal address</label>
+      <div class="row">
+        <input id="origin" type="text" placeholder="https://exam.university.edu" />
+        <button id="grant" class="ghost" type="button">Grant access</button>
+      </div>
+      <p class="hint">
+        The bundled demo portal works out of the box. For a real portal, Chrome asks once
+        whether the extension may read and fill pages on that address; nothing else is accessed.
+      </p>
+
+      <h2>Keyboard shortcut</h2>
+      <p class="hint" id="shortcut">-</p>
+    </main>
+    <p id="error" class="error" hidden></p>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,3 @@
+/* Popup-only layout; the shared look is in ../shared/ui.css. */
+body { width: 340px; }
+.launcher { margin-top: 10px; }

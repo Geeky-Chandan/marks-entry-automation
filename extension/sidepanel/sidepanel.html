@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="sidepanel.css" />
+    <title>Marks Entry Assistant</title>
+  </head>
+  <body>
+    <header class="head">
+      <div class="seal">IA</div>
+      <div>
+        <h1>Marks Entry Assistant</h1>
+        <p class="sub" id="head-sub">Connecting…</p>
+      </div>
+      <button id="sign-out" class="link" hidden>Sign out</button>
+    </header>
+
+    <main>
+      <section id="view-auth" hidden>
+        <p class="hint">
+          Sign in with the same account you use in the web app. The extension
+          only ever fills marks that a batch has already been approved for.
+        </p>
+        <label for="email">Institute email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="name@institute.edu" />
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" />
+        <details class="advanced">
+          <summary>Backend address</summary>
+          <input id="api-base" type="text" value="http://localhost:8000" />
+        </details>
+        <button id="sign-in" class="primary">Sign in</button>
+        <button id="use-demo" class="link small">Use the demo faculty account (demo servers only)</button>
+      </section>
+
+      <section id="view-main" hidden>
+        <h2>Fill</h2>
+        <div class="panel" id="tab-panel">
+          <div class="panel-label">Portal tab</div>
+          <div id="tab-status" class="panel-body">Checking…</div>
+          <button id="grant-portal" class="link small" hidden>Allow access to the portal</button>
+          <button id="recheck-tab" class="link small">Check the tab again</button>
+        </div>
+
+        <label for="batch">Approved batch</label>
+        <select id="batch"></select>
+        <p class="hint" id="batch-hint"></p>
+
+        <button id="fill" class="primary" disabled>Fill this portal page</button>
+
+        <div id="progress-wrap" hidden>
+          <div class="bar"><span id="bar"></span></div>
+          <p class="progress-text" id="progress-text"></p>
+        </div>
+        <p id="run-status" class="run-status" hidden></p>
+        <div id="run-controls" class="controls" hidden>
+          <button id="pause" class="ghost">Pause</button>
+          <button id="resume" class="ghost">Resume</button>
+          <button id="cancel" class="ghost danger">Cancel run</button>
+        </div>
+
+        <div id="run-stats" class="stats" hidden>
+          <div class="stat"><b id="stat-filled">0</b><span>Filled</span></div>
+          <div class="stat"><b id="stat-failed">0</b><span>Failed</span></div>
+          <div class="stat"><b id="stat-page">-</b><span>Page</span></div>
+          <div class="stat"><b id="stat-speed">-</b><span>Avg / p95 per row</span></div>
+          <div class="stat"><b id="stat-heals">0</b><span>Locator heals</span></div>
+          <div class="stat"><b id="stat-retries">0</b><span>Retries · re-logins</span></div>
+        </div>
+
+        <ul id="log" class="log tall"></ul>
+
+        <div id="post-fill" hidden>
+          <div class="notice">
+            The sheet is filled. Review it on the portal and click
+            <strong>Save &amp; Preview</strong>, then <strong>Final Submit</strong>
+            yourself. This extension will not submit for you.
+          </div>
+          <label for="reference">Acknowledgement reference</label>
+          <div class="row">
+            <input id="reference" type="text" placeholder="REF-XXXXXXXX" />
+            <button id="read-ref" class="ghost">Read from page</button>
+          </div>
+          <button id="finish" class="primary">Record this run as complete</button>
+          <button id="abandon" class="link small">Mark run as cancelled</button>
+        </div>
+
+        <h2>Connection</h2>
+        <div class="panel">
+          <div class="panel-label">Portal profile</div>
+          <div id="profile-info" class="panel-body">-</div>
+          <button id="refresh-profile" class="link small">Refresh profile</button>
+        </div>
+        <div class="panel spaced">
+          <div class="panel-label">Event outbox</div>
+          <div id="outbox-info" class="panel-body">-</div>
+          <button id="outbox-flush" class="link small">Send now</button>
+        </div>
+
+        <h2>Teach mode</h2>
+        <p class="hint">
+          Teach the extension a new portal: open its mark sheet in the active
+          tab, press Start and click the elements the overlay asks for. Clicks
+          are intercepted while recording, so nothing is saved or submitted.
+        </p>
+        <div class="controls">
+          <button id="rec-start" class="ghost">Start recording</button>
+          <button id="rec-stop" class="ghost" hidden>Stop</button>
+        </div>
+        <button id="rec-grant" class="link small" hidden>Allow access to this site</button>
+        <ol id="rec-steps" class="steps"></ol>
+        <p id="rec-context" class="hint"></p>
+        <div id="rec-result" hidden>
+          <label for="rec-name">Profile name</label>
+          <input id="rec-name" type="text" placeholder="e.g. University portal (recorded)" />
+          <label for="rec-notes">Notes for the admin</label>
+          <input id="rec-notes" type="text" placeholder="What you recorded and where" />
+          <button id="rec-build" class="ghost small">Generate profile JSON</button>
+          <label for="rec-json">Profile JSON (editable)</label>
+          <textarea id="rec-json" rows="12" spellcheck="false"></textarea>
+          <button id="rec-upload" class="primary">Upload for admin review</button>
+          <p id="rec-message" class="hint"></p>
+        </div>
+
+        <button id="open-options" class="link small">Options</button>
+      </section>
+    </main>
+
+    <p id="error" class="error" hidden></p>
+    <footer>SIH 2026 · fills only, never submits</footer>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>503 Service Temporarily Unavailable</title><link rel="stylesheet" href="/static/legacy.css"></head>
+<body>
+<div id="wrapper">
+  <div id="masthead">
+    <img class="seal" src="/static/{{ inst.logo }}" alt="Institution emblem">
+    <h1>{{ inst.name }}</h1>
+    <div class="sub">{{ inst.campus }}</div>
+    <div class="sub">{{ inst.portal_title }}</div>
+    <div style="clear:both"></div>
+  </div>
+  <div id="content">
+    <h2 class="page-title" id="portal-server-error">Service Temporarily Unavailable</h2>
+    <div class="server-busy">
+      The server is temporarily unable to service your request due to maintenance downtime
+      or capacity problems. Please try again later.<br><br>
+      <span class="code">HTTP 503 &mdash; Error Code: EXM-GW-503</span>
+    </div>
+    <a href="{{ retry_url }}">Try again</a> &nbsp;|&nbsp; <a href="/courses">&laquo; Back to Mark Sheets</a>
+  </div>
+  <div id="footer">Mock portal for demonstration purposes.</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+/* Options page layout; the shared look is in ../shared/ui.css. */
+main { max-width: 560px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-top: 14px; }
+label.check input { width: auto; }

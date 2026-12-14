@@ -1,0 +1,52 @@
+/* University Examination Portal - stylesheet (rev. 2009) */
+body {
+  font-family: Verdana, Arial, Helvetica, sans-serif;
+  font-size: 12px;
+  color: #000000;
+  background: #dfe6ef url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='4' height='4' fill='%23dfe6ef'/%3E%3Crect width='2' height='2' fill='%23d8e0ea'/%3E%3C/svg%3E");
+  margin: 0;
+  padding: 0;
+}
+#wrapper { width: 960px; margin: 12px auto; background: #ffffff; border: 1px solid #7a8ba0; }
+#masthead { background: #1f3864; color: #ffffff; padding: 10px 14px; border-bottom: 4px solid #c9a227; }
+#masthead h1 { font-size: 16px; margin: 0 0 3px 0; font-weight: bold; letter-spacing: .3px; }
+#masthead .sub { font-size: 11px; color: #c9d4e6; }
+#masthead .seal {
+  float: left; width: 52px; height: 52px; margin-right: 14px;
+  background: #ffffff; border: 2px solid #c9a227; border-radius: 50%;
+  padding: 3px; object-fit: contain;
+}
+#navbar { background: #eef1f6; border-bottom: 1px solid #b6c1d0; padding: 5px 14px; font-size: 11px; }
+#navbar a { color: #0b3f91; text-decoration: underline; margin-right: 14px; }
+#navbar .right { float: right; color: #444; }
+#content { padding: 14px; min-height: 340px; }
+#footer { background: #eef1f6; border-top: 1px solid #b6c1d0; padding: 6px 14px; font-size: 10px; color: #55606f; }
+h2.page-title { font-size: 14px; color: #1f3864; border-bottom: 1px solid #c9a227; padding-bottom: 4px; margin: 0 0 10px 0; }
+table.grid { border-collapse: collapse; width: 100%; font-size: 11px; }
+table.grid th { background: #1f3864; color: #fff; border: 1px solid #16294a; padding: 5px 6px; text-align: left; }
+table.grid td { border: 1px solid #b6c1d0; padding: 4px 6px; }
+table.grid tr:nth-child(even) td { background: #f4f6fa; }
+table.grid input[type=text] { width: 62px; font-family: Verdana, sans-serif; font-size: 11px; border: 1px solid #7a8ba0; padding: 2px 3px; }
+table.grid input[type=text]:focus { background: #fffbe6; outline: 1px solid #c9a227; }
+.btn { font-family: Verdana, sans-serif; font-size: 11px; padding: 4px 12px; border: 1px solid #16294a; background: #2b4f8f; color: #fff; cursor: pointer; }
+.btn:hover { background: #1f3864; }
+.btn-secondary { background: #e6e9ef; color: #1f3864; border: 1px solid #7a8ba0; }
+.btn-danger { background: #8b1a1a; border-color: #5e1010; }
+.portal-error, #portal-validation-error { background: #ffecec; border: 1px solid #b30000; color: #8b0000; padding: 7px 9px; margin-bottom: 10px; font-size: 11px; }
+.notice { background: #fffbe6; border: 1px solid #c9a227; padding: 7px 9px; margin-bottom: 10px; font-size: 11px; }
+#submission-success { background: #e8f5e9; border: 1px solid #2e7d32; color: #1b5e20; padding: 10px; margin-bottom: 10px; }
+#reference-number { font-family: "Courier New", monospace; font-size: 15px; font-weight: bold; letter-spacing: 1px; }
+.login-box { width: 330px; margin: 40px auto; border: 1px solid #7a8ba0; }
+.login-box .hd { background: #1f3864; color: #fff; padding: 6px 10px; font-weight: bold; font-size: 12px; }
+.login-box .bd { padding: 14px; background: #f4f6fa; }
+.login-box label { display: block; margin-bottom: 3px; font-size: 11px; }
+.login-box input[type=text], .login-box input[type=password] { width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid #7a8ba0; font-family: Verdana, sans-serif; font-size: 12px; margin-bottom: 10px; }
+.hint { font-size: 10px; color: #55606f; margin-top: 8px; }
+.toolbar { margin: 12px 0; }
+.row-status { color: #55606f; font-size: 10px; }
+.portal-notice { background: #eef3fb; border: 1px solid #2b4f8f; color: #16294a; padding: 7px 9px; margin-bottom: 10px; font-size: 11px; }
+.pager { background: #eef1f6; border: 1px solid #b6c1d0; padding: 4px 8px; margin-bottom: 8px; font-size: 11px; }
+#page-indicator { font-weight: bold; color: #1f3864; }
+#portal-server-error { color: #8b0000; border-bottom-color: #b30000; }
+.server-busy { background: #fff4e5; border: 1px solid #c77700; padding: 9px; margin-bottom: 12px; font-size: 11px; }
+.server-busy .code { font-family: "Courier New", monospace; color: #55606f; }

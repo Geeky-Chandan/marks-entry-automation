@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Mark Sheets{% endblock %}
+{% block content %}
+<h2 class="page-title">Available Internal Assessment Mark Sheets</h2>
+<div class="notice">
+  Select a mark sheet to enter internal assessment marks. Entries are recorded only after
+  the two-step confirmation is completed.
+</div>
+<table class="grid" id="sheet-list">
+  <tr>
+    <th style="width:110px">Sheet Code</th>
+    <th style="width:90px">Course</th>
+    <th>Subject</th>
+    <th style="width:170px">Examination</th>
+    <th style="width:70px">Max</th>
+    <th style="width:150px">Status</th>
+    <th style="width:80px">Action</th>
+  </tr>
+  {% for sheet in sheets %}
+  <tr data-sheet="{{ sheet.code }}">
+    <td><b>{{ sheet.code }}</b></td>
+    <td>{{ sheet.course }}</td>
+    <td>{{ sheet.title }}</td>
+    <td>{{ sheet.exam }}</td>
+    <td>{{ sheet.max_marks }}</td>
+    <td class="row-status">{{ sheet.status }}</td>
+    <td><a href="/entry/{{ sheet.code }}">Open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

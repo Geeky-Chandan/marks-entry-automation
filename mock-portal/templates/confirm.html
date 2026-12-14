@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Confirm Submission - {{ sheet.code }}{% endblock %}
+{% block content %}
+<h2 class="page-title">Step 2 of 2 &mdash; Verify and Submit</h2>
+<div class="notice">
+  Review the entries below carefully. Once submitted, marks can only be revised through a
+  written request to the Controller of Examinations.
+</div>
+<form method="post" action="/entry/{{ sheet.code }}/submit">
+  {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
+  <table class="grid" id="confirm-table">
+    <tr>
+      <th style="width:50px">Sr.</th>
+      <th style="width:150px">Enrollment No.</th>
+      <th>Candidate Name</th>
+      <th style="width:110px">Marks</th>
+    </tr>
+    {% for entry in entries %}
+    <tr data-enrollment="{{ entry.enrollment_no }}">
+      <td>{{ loop.index }}</td>
+      <td>{{ entry.enrollment_no }}</td>
+      <td>{{ entry.name }}</td>
+      <td><b>{{ entry.marks }}</b>
+        <input type="hidden" name="confirm_{{ entry.enrollment_no }}" value="{{ entry.marks }}">
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="toolbar">
+    <b>Total entries: {{ entries|length }}</b> &nbsp;&nbsp;
+    <input type="submit" id="btn-final-submit" class="btn btn-danger" value="Final Submit">
+    <a href="/entry/{{ sheet.code }}" class="btn btn-secondary" style="text-decoration:none;display:inline-block">Back to Entry</a>
+  </div>
+</form>
+{% endblock %}

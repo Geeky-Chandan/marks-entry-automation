@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}University Examination Portal{% endblock %}</title>
+  <link rel="stylesheet" href="/static/legacy.css">
+</head>
+<body>
+<div id="wrapper">
+  <div id="masthead">
+    <img class="seal" src="/static/{{ inst.logo }}" alt="Institution emblem">
+    <h1>{{ inst.name }}</h1>
+    <div class="sub">{{ inst.campus }}</div>
+    <div class="sub">{{ inst.portal_title }}</div>
+    <div style="clear:both"></div>
+  </div>
+  <div id="navbar">
+    <a href="/courses">Mark Sheets</a>
+    <a href="/logout">Logout</a>
+    {% if username %}<span class="right">Logged in as <b id="session-user">{{ username }}</b> | {{ today }}</span>{% endif %}
+    <div style="clear:both"></div>
+  </div>
+  <div id="content">
+    {% block content %}{% endblock %}
+  </div>
+  <div id="footer">
+    This is a mock portal built for demonstration purposes. Session expires after 30 minutes of inactivity.
+    &copy; {{ inst.short_name }} Controller of Examinations.
+  </div>
+</div>
+</body>
+</html>

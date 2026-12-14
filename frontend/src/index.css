@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-paper text-ink font-sans;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-seal ring-offset-2 ring-offset-paper;
+  }
+}
+
+@layer components {
+  .ledger-rule {
+    background-image: linear-gradient(to right, #e4e2db 0 100%);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+  }
+  .stamp {
+    @apply inline-block border-[3px] border-seal text-seal font-semibold uppercase tracking-[0.18em] px-4 py-2 rounded-sm;
+    transform: rotate(-4deg);
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

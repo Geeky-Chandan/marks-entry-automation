@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Marks Entry - {{ sheet.code }}{% endblock %}
+{% block content %}
+<h2 class="page-title">Internal Assessment Marks Entry &mdash; {{ sheet.code }}</h2>
+{% if error %}<div id="portal-validation-error">{{ error }}</div>{% endif %}
+<div class="notice">
+  <b>{{ sheet.course }} &mdash; {{ sheet.title }}</b><br>
+  {{ sheet.exam }} &nbsp;|&nbsp; Maximum Marks: <b>{{ sheet.max_marks }}</b> &nbsp;|&nbsp;
+  Enter <b>AB</b> for an absent candidate. Leave blank to omit a candidate.
+  {% if paged %}<br>Use <b>Save &amp; Next</b> to keep this page and continue. Unsaved changes are lost if you leave the page.{% endif %}
+</div>
+{% if paged %}
+<div class="pager">
+  <span id="page-indicator">Page {{ page }} of {{ pages }}</span>
+  {% if page > 1 %}&nbsp;|&nbsp; <a href="/entry/{{ sheet.code }}?page={{ page - 1 }}">&laquo; Previous page</a>{% endif %}
+</div>
+{% endif %}
+<form method="post" action="{{ preview_action }}">
+  {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
+  <table class="grid" id="{{ table_id }}">
+    <tr>
+      <th style="width:50px">Sr.</th>
+      <th style="width:140px">Enrollment No.</th>
+      <th style="width:90px">Seat No.</th>
+      <th>Candidate Name</th>
+      <th style="width:110px">Marks (Max {{ sheet.max_marks }})</th>
+      <th style="width:130px">Recorded</th>
+    </tr>
+    {% for row in rows %}
+    <tr{% if not dynamic %} data-enrollment="{{ row.student.enrollment_no }}"{% endif %}>
+      <td>{{ row.sr }}</td>
+      <td>{{ row.student.enrollment_no }}</td>
+      <td>{{ row.student.seat_no }}</td>
+      <td>{{ row.student.name }}</td>
+      <td>
+        <input type="text" name="{{ row.name }}"
+               id="{{ row.input_id }}"
+               value="{{ row.value }}"
+               maxlength="6" autocomplete="off">
+      </td>
+      <td class="row-status">
+        {% if row.status %}{{ row.status }}{% else %}&mdash;{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="toolbar">
+    {% if paged and page < pages %}
+    <input type="submit" id="{{ next_id }}" class="btn" value="Save &amp; Next" formaction="{{ save_action }}">
+    {% endif %}
+    <input type="submit" id="{{ preview_id }}" class="btn" value="Save &amp; Preview">
+    <a href="/courses" class="btn btn-secondary" style="text-decoration:none;display:inline-block">Cancel</a>
+  </div>
+</form>
+{% endblock %}

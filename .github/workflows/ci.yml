@@ -1,0 +1,319 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # Explicit bash means "bash -eo pipefail" on GitHub runners.
+    shell: bash
+
+env:
+  PYTHONIOENCODING: utf-8
+  PYTHONUNBUFFERED: "1"
+  # Read by .github/scripts/run-suite.sh, which fails a step on any FAIL line.
+  SUITE_LOG_DIR: ${{ github.workspace }}/.ci-logs
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Engine and API tests that need no running stack.
+  # ---------------------------------------------------------------------------
+  backend-unit:
+    name: Backend unit (engine, API guards, mock portal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            mock-portal/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r backend/requirements.txt -r mock-portal/requirements.txt
+
+      - name: Install Chromium for Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Engine unit tests (throwaway DB, fixture portal on 127.0.0.1:8202)
+        env:
+          ENGINE_TEST_DIR: ${{ runner.temp }}/engine-unit
+        run: bash .github/scripts/run-suite.sh engine-unit python backend/test_engine_unit.py
+
+      - name: API guard tests (app in-process, no worker pool)
+        env:
+          API_TEST_DIR: ${{ runner.temp }}/api-guards
+        run: bash .github/scripts/run-suite.sh api-guards python backend/test_api_guards.py
+
+      - name: Mock portal tests (TestClient, chaos mode)
+        env:
+          PORTAL_TEST_DIR: ${{ runner.temp }}/mock-portal
+        run: bash .github/scripts/run-suite.sh mock-portal python mock-portal/test_mock_portal.py
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-unit-logs
+          path: .ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Web app: install from the lockfile, type-check, build, unit + browser tests.
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Frontend (tsc, vite build, unit and browser tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npx vite build
+
+      - name: Unit tests (esbuild bundle run in Node)
+        run: bash ../.github/scripts/run-suite.sh frontend-unit node src/test/run-tests.mjs
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright for the browser tests
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Web UI browser tests (fake API through request interception)
+        run: bash ../.github/scripts/run-suite.sh web-ui python src/test/test_web_ui.py
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-logs
+          path: .ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Chrome extension: syntax, manifest + package, unit tests in real Chromium.
+  # ---------------------------------------------------------------------------
+  extension:
+    name: Extension (syntax, package, unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      - name: Syntax-check every script (node --check)
+        run: |
+          # The service worker and the extension pages are ES modules in .js
+          # files; Node 20 only parses those as modules with an .mjs name, so
+          # module files are checked through an .mjs copy.
+          checked=0
+          while IFS= read -r -d '' file; do
+            if grep -qE '^[[:space:]]*(import|export)[[:space:]{*]' "$file"; then
+              cp "$file" "$RUNNER_TEMP/syntax-check.mjs"
+              node --check "$RUNNER_TEMP/syntax-check.mjs" || { echo "::error file=$file::syntax error"; exit 1; }
+            else
+              node --check "$file" || { echo "::error file=$file::syntax error"; exit 1; }
+            fi
+            checked=$((checked + 1))
+          done < <(find extension -name '*.js' -not -path '*/node_modules/*' -not -path '*/dist/*' -print0)
+          echo "node --check passed for $checked files"
+          test "$checked" -gt 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Validate the manifest and build the store zip
+        run: python extension/scripts/package.py
+
+      - name: Upload the packaged extension
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension-zip
+          path: extension/dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Install Python dependencies and Chromium
+        run: |
+          pip install -r backend/requirements.txt
+          python -m playwright install --with-deps chromium
+          command -v xvfb-run || sudo apt-get install -y xvfb
+
+      - name: Extension unit tests (locators, recorder, outbox, run engine; in-test servers on 8401-8403)
+        env:
+          MEV_TEST_SCRATCH: ${{ runner.temp }}/mev-units
+        run: |
+          mkdir -p "$MEV_TEST_SCRATCH"
+          bash .github/scripts/run-suite.sh extension-units xvfb-run -a python extension/test_extension_units.py
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension-logs
+          path: .ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # The whole system: mock portal (9000) + backend (8000) on fresh databases,
+  # then the HTTP and browser suites in order (they share state on purpose).
+  # ---------------------------------------------------------------------------
+  integration:
+    name: Integration (backend + mock portal + extension)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STACK_DIR: ${{ runner.temp }}/stack
+      DATABASE_URL: sqlite:///${{ runner.temp }}/stack/marks.db
+      ARTIFACTS_DIR: ${{ runner.temp }}/stack/artifacts
+      PORTAL_DB: ${{ runner.temp }}/stack/portal.db
+      MEV_TEST_SCRATCH: ${{ runner.temp }}/mev
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            mock-portal/requirements.txt
+
+      - name: Install Python dependencies and Chromium
+        run: |
+          pip install -r backend/requirements.txt -r mock-portal/requirements.txt
+          python -m playwright install --with-deps chromium
+          command -v xvfb-run || sudo apt-get install -y xvfb
+
+      - name: Start the mock portal and the backend
+        run: |
+          mkdir -p "$STACK_DIR" "$ARTIFACTS_DIR" "$MEV_TEST_SCRATCH"
+          cd "$GITHUB_WORKSPACE/mock-portal"
+          nohup python -m uvicorn app:app --host 127.0.0.1 --port 9000 > "$STACK_DIR/portal.log" 2>&1 &
+          echo $! > "$STACK_DIR/portal.pid"
+          cd "$GITHUB_WORKSPACE/backend"
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+            --timeout-graceful-shutdown 5 > "$STACK_DIR/backend.log" 2>&1 &
+          echo $! > "$STACK_DIR/backend.pid"
+          for _ in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:9000/login > /dev/null \
+               && curl -sf http://127.0.0.1:8000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:9000/login > /dev/null || { cat "$STACK_DIR/portal.log"; exit 1; }
+          curl -sf http://127.0.0.1:8000/api/health || { cat "$STACK_DIR/backend.log"; exit 1; }
+
+      - name: Core pipeline (validation, matching, approval, dry and live run)
+        run: bash .github/scripts/run-suite.sh end-to-end python backend/test_end_to_end.py
+
+      - name: Security, recovery and reports
+        run: bash .github/scripts/run-suite.sh recovery-and-reports python backend/test_recovery_and_reports.py
+
+      - name: Extension API contract
+        run: bash .github/scripts/run-suite.sh extension-api python backend/test_extension_api.py
+
+      - name: Configurable rules and reports
+        run: bash .github/scripts/run-suite.sh rules-and-reports python backend/test_rules_and_reports.py
+
+      - name: Extension end to end (real MV3 extension, popup flow)
+        run: bash .github/scripts/run-suite.sh extension-e2e xvfb-run -a python extension/test_extension_e2e.py
+
+      - name: Automation API (profiles, queue, stream, telemetry, reconciliation)
+        run: bash .github/scripts/run-suite.sh automation-api python backend/test_automation_api.py
+
+      - name: Extension v2 (pagination, dynamic ids, session expiry, offline outbox, Teach mode)
+        run: bash .github/scripts/run-suite.sh extension-v2 xvfb-run -a python extension/test_extension_v2.py
+
+      - name: Crash recovery (fake a dead worker, wait for the sweep, resume)
+        run: |
+          bash .github/scripts/run-suite.sh interrupt-prepare \
+            python backend/test_automation_api.py --interrupt-prepare --db "$STACK_DIR/marks.db"
+          run_id=$(grep -oE 'INTERRUPT_RUN=[0-9]+' "$SUITE_LOG_DIR/interrupt-prepare.log" | cut -d= -f2)
+          test -n "$run_id"
+          # The recovery sweep runs every 30 s and treats a heartbeat older than
+          # 60 s as dead. The prepared run's heartbeat is 10 minutes old, so the
+          # next sweep marks it; poll for that instead of sleeping a fixed time.
+          python .github/scripts/wait-for-run-status.py "$STACK_DIR/marks.db" "$run_id" INTERRUPTED 120
+          bash .github/scripts/run-suite.sh interrupt-check \
+            python backend/test_automation_api.py --interrupt-check "$run_id"
+
+      - name: Server log health (no tracebacks, no ERROR lines, no HTTP 500)
+        if: always()
+        run: |
+          status=0
+          for log in "$STACK_DIR/backend.log" "$STACK_DIR/portal.log"; do
+            [ -f "$log" ] || continue
+            tracebacks=$(grep -c 'Traceback (most recent call last)' "$log" || true)
+            # uvicorn writes "ERROR:    ..."; the app's logger writes
+            # "<date> <time> ERROR    marks-entry: ...".
+            error_lines=$(grep -cE '^ERROR:|^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:,]+ ERROR ' "$log" || true)
+            http_500=$(grep -cE '" 500( |$)' "$log" || true)
+            echo "$(basename "$log"): $tracebacks traceback(s), $error_lines ERROR line(s), $http_500 HTTP 500 response(s)"
+            if [ "$tracebacks" -ne 0 ] || [ "$error_lines" -ne 0 ] || [ "$http_500" -ne 0 ]; then
+              status=1
+            fi
+          done
+          exit $status
+
+      - name: Stop the servers
+        if: always()
+        run: |
+          for pid_file in "$STACK_DIR/backend.pid" "$STACK_DIR/portal.pid"; do
+            [ -f "$pid_file" ] && kill "$(cat "$pid_file")" 2>/dev/null || true
+          done
+
+      - name: Upload logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-logs
+          path: |
+            .ci-logs/
+            ${{ runner.temp }}/stack/*.log
+            extension-*.png
+          if-no-files-found: ignore
+          retention-days: 14

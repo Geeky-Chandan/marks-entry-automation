@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Marks Entry Assistant</title>
+  </head>
+  <body>
+    <header class="head">
+      <div class="seal">IA</div>
+      <div>
+        <h1>Marks Entry Assistant</h1>
+        <p class="sub" id="head-sub">Connecting…</p>
+      </div>
+      <button id="sign-out" class="link" hidden>Sign out</button>
+    </header>
+
+    <main>
+      <!-- Sign in -->
+      <section id="view-auth" hidden>
+        <p class="hint">
+          Sign in with the same account you use in the web app. The extension
+          only ever fills marks that a batch has already been approved for.
+        </p>
+        <label for="email">Institute email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="name@institute.edu" />
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" />
+        <details class="advanced">
+          <summary>Backend address</summary>
+          <input id="api-base" type="text" value="http://localhost:8000" />
+        </details>
+        <button id="sign-in" class="primary">Sign in</button>
+        <button id="use-demo" class="link small">Use the demo faculty account (demo servers only)</button>
+      </section>
+
+      <!-- Work -->
+      <section id="view-main" hidden>
+        <div class="panel" id="tab-panel">
+          <div class="panel-label">Current tab</div>
+          <div id="tab-status" class="panel-body">Checking…</div>
+          <button id="grant-portal" class="link small" hidden>Allow access to the portal</button>
+        </div>
+
+        <label for="batch">Approved batch</label>
+        <select id="batch"></select>
+        <p class="hint" id="batch-hint"></p>
+
+        <button id="fill" class="primary" disabled>Fill this portal page</button>
+
+        <div id="progress-wrap" hidden>
+          <div class="bar"><span id="bar"></span></div>
+          <p class="progress-text" id="progress-text"></p>
+        </div>
+        <p id="run-status" class="run-status" hidden></p>
+        <div id="run-controls" class="controls" hidden>
+          <button id="pause" class="ghost">Pause</button>
+          <button id="resume" class="ghost">Resume</button>
+          <button id="cancel" class="ghost danger">Cancel run</button>
+        </div>
+
+        <ul id="log" class="log"></ul>
+
+        <div id="post-fill" hidden>
+          <div class="notice">
+            The sheet is filled. Review it on the portal and click
+            <strong>Save &amp; Preview</strong>, then <strong>Final Submit</strong>
+            yourself. This extension will not submit for you.
+          </div>
+          <label for="reference">Acknowledgement reference</label>
+          <div class="row">
+            <input id="reference" type="text" placeholder="REF-XXXXXXXX" />
+            <button id="read-ref" class="ghost">Read from page</button>
+          </div>
+          <button id="finish" class="primary">Record this run as complete</button>
+          <button id="abandon" class="link small">Mark run as cancelled</button>
+        </div>
+      </section>
+
+      <div class="launcher">
+        <button id="open-panel" class="ghost small">Open side panel (full view, Teach mode)</button>
+        <button id="open-options" class="link small">Options</button>
+      </div>
+    </main>
+
+    <p id="error" class="error" hidden></p>
+    <footer>SIH 2026 · fills only, never submits</footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

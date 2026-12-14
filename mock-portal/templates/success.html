@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Submission Successful{% endblock %}
+{% block content %}
+<h2 class="page-title">Submission Acknowledgement</h2>
+<div id="submission-success">
+  <b>Marks submitted successfully.</b><br><br>
+  Sheet Code: <b>{{ sheet.code }}</b><br>
+  Entries recorded: <b>{{ count }}</b><br>
+  Date &amp; Time: {{ stamp }}<br><br>
+  Acknowledgement Reference Number:<br>
+  <span id="reference-number">{{ reference }}</span>
+</div>
+<div class="notice">
+  Retain the reference number for future correspondence. A printed acknowledgement must be
+  submitted to the Examination Cell within 7 working days.
+</div>
+<div class="toolbar">
+  <a href="/records/{{ sheet.code }}" class="btn btn-secondary" style="text-decoration:none;display:inline-block">View Recorded Marks</a>
+  <a href="/courses" class="btn" style="text-decoration:none;display:inline-block">Back to Mark Sheets</a>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+/* Side panel layout; the shared look is in ../shared/ui.css. */
+body { min-width: 300px; }
+.log.tall { max-height: 260px; }
+.spaced { margin-top: 8px; }
+.steps { margin: 10px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; }
+.steps li.captured { color: #18794e; }
+.steps li.skipped { color: #8c93a1; text-decoration: line-through; }
+.steps li .cands { display: block; font-family: Consolas, "Courier New", monospace; font-size: 10px; color: #5f6b7d; }

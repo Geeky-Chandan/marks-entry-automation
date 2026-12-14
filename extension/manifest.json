@@ -1,0 +1,76 @@
+{
+  "manifest_version": 3,
+  "name": "Marks Entry & Verification Assistant",
+  "short_name": "Marks Assistant",
+  "version": "2.1.0",
+  "description": "Fills approved internal assessment marks into the university examination portal. Cannot submit without faculty confirmation.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab",
+    "tabs",
+    "sidePanel",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "http://localhost:9000/*",
+    "http://127.0.0.1:9000/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:9000/*",
+        "http://127.0.0.1:9000/*"
+      ],
+      "js": [
+        "shared/locators.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/overlay.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Marks Entry Assistant",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "assets/icon16.png",
+      "48": "assets/icon48.png",
+      "128": "assets/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "fill-current-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Fill the current portal page with the selected batch (or resume a paused run)"
+    }
+  },
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  }
+}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in - University Examination Portal</title>
+  <link rel="stylesheet" href="/static/legacy.css">
+</head>
+<body>
+<div id="wrapper">
+  <div id="masthead">
+    <img class="seal" src="/static/{{ inst.logo }}" alt="Institution emblem">
+    <h1>{{ inst.name }}</h1>
+    <div class="sub">{{ inst.campus }}</div>
+    <div class="sub">{{ inst.portal_title }}</div>
+    <div style="clear:both"></div>
+  </div>
+  <div id="content">
+    <div class="login-box">
+      <div class="hd">Faculty / Exam Cell Sign In</div>
+      <div class="bd">
+        {% if expired %}<div class="portal-notice">Your session has expired due to inactivity. Please sign in again.</div>{% endif %}
+        {% if error %}<div class="portal-error">{{ error }}</div>{% endif %}
+        <form method="post" action="/login">
+          {% if f.form_key %}<input type="hidden" name="form_key" value="{{ f.form_key }}">{% endif %}
+          <label for="{{ f.username_id }}">User ID</label>
+          <input type="text" id="{{ f.username_id }}" name="{{ f.username_name }}" autocomplete="off">
+          <label for="{{ f.password_id }}">Password</label>
+          <input type="password" id="{{ f.password_id }}" name="{{ f.password_name }}" autocomplete="off">
+          <input type="submit" id="{{ f.login_id }}" class="btn" value="Sign In">
+          <div class="hint">Demo credentials: examcell / portal123</div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div id="footer">Mock portal for demonstration purposes. &copy; {{ inst.short_name }} Controller of Examinations.</div>
+</div>
+</body>
+</html>
