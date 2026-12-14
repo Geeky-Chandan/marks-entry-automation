@@ -18,6 +18,7 @@ Scenarios
      as an inactive "recorder" profile.
 Prints PASS/FAIL lines; exits non-zero on any failure.
 """
+import json
 import math
 import os
 import shutil
@@ -53,6 +54,27 @@ def wait_for(fn, timeout=60.0, step=0.3):
     while not value and time.time() < end:
         time.sleep(step)
         value = fn()
+    return value
+
+
+def wait_while_progressing(fn, progress, stall=90.0, cap=900.0, step=0.5):
+    """Wait until fn() is truthy for as long as the work keeps moving.
+
+    A fixed timeout breaks on a loaded machine: filling a 126-row sheet page by
+    page can take minutes when the CPU is busy, and a check that looks after a
+    fixed 120 s sees a run that is still typing. Here the clock restarts every
+    time progress() changes (rows typed or saved, the page turns, an event
+    arrives), so a slow run is waited for and only a run that has stopped
+    moving for `stall` seconds (or exceeds `cap` in all) is reported."""
+    started = time.time()
+    value = fn()
+    last, moved = progress(), time.time()
+    while not value and time.time() - moved < stall and time.time() - started < cap:
+        time.sleep(step)
+        value = fn()
+        now = progress()
+        if now != last:
+            last, moved = now, time.time()
     return value
 
 
@@ -163,8 +185,29 @@ def scenarios(ctx, bid):
     def run_state():
         return sw_call(driver, "RUN_STATE")["data"]["run"] or {}
 
-    def until_phase(*phases, timeout=120):
-        return wait_for(lambda: run_state().get("phase") in phases, timeout)
+    def until_phase(*phases):
+        """Wait for the extension's run to reach one of `phases`, as long as it
+        keeps making progress (see wait_while_progressing)."""
+        seen = {}
+
+        def reached():
+            seen["run"] = run_state()
+            return seen["run"].get("phase") in phases
+
+        def progress():
+            run = seen.get("run") or {}
+            return json.dumps([run.get(k) for k in ("phase", "counts", "page", "pagesVisited", "counters")],
+                              sort_keys=True, default=str)
+        return wait_while_progressing(reached, progress)
+
+    def until_delivered(rid, total):
+        """Every row's terminal event at the backend; waits while more keep arriving."""
+        def delivered():
+            sw_call(driver, "OUTBOX_FLUSH")
+            return len(terminal_rows(rid)) >= total
+        return wait_while_progressing(
+            delivered, lambda: (len(run_events(rid)), sw_call(driver, "OUTBOX_STATS")["data"]["pending"]),
+            stall=60, step=1.0)
 
     def start():
         res = sw_call(driver, "FILL_TAB", {"batchId": bid})
@@ -195,8 +238,7 @@ def scenarios(ctx, bid):
     ok("pagination: Save & Next saved drafts", stats["saves"] - before["saves"] >= run.get("pagesVisited", 0) - 1)
     ok("pagination: never pressed Save & Preview or Final Submit",
        stats["previews"] == before["previews"] and stats["submits"] == before["submits"])
-    sw_call(driver, "OUTBOX_FLUSH")
-    wait_for(lambda: len(terminal_rows(rid)) >= started["total"], 30)
+    until_delivered(rid, started["total"])
     rows = terminal_rows(rid)
     ok("pagination: exactly one row event per student reached the backend",
        len(rows) == started["total"] and len({e["batch_row_id"] for e in rows}) == started["total"], len(rows))
@@ -215,7 +257,7 @@ def scenarios(ctx, bid):
        run.get("phase") == "filled" and run["counts"]["pending"] == 0, run.get("counts"))
     ok("dynamic ids: heals counted", run["counters"]["heals"] >= 2, run.get("counters"))
     sw_call(driver, "OUTBOX_FLUSH")
-    healed = wait_for(lambda: [e for e in run_events(rid) if e["action"] == "locator.healed"], 20)
+    healed = wait_for(lambda: [e for e in run_events(rid) if e["action"] == "locator.healed"], 60)
     ok("dynamic ids: locator.healed events carry {element, candidate, index}",
        healed and {"element", "candidate", "index"} <= set(healed[0].get("meta") or {}), healed[:1])
     backend_run = api.get(f"/api/runs/{rid}", headers=H).json()
@@ -237,7 +279,7 @@ def scenarios(ctx, bid):
        run.get("phase") == "paused" and (run.get("pause") or {}).get("kind") == "session", run.get("pause"))
     sw_call(driver, "OUTBOX_FLUSH")
     ok("session expiry: backend run is PAUSED",
-       wait_for(lambda: api.get(f"/api/runs/{rid}", headers=H).json()["status"] == "PAUSED", 20))
+       wait_for(lambda: api.get(f"/api/runs/{rid}", headers=H).json()["status"] == "PAUSED", 60))
     chaos(session_ttl_requests=0)
     tab.get_by_label("User ID").fill("examcell")
     tab.get_by_label("Password").fill("portal123")
@@ -248,7 +290,7 @@ def scenarios(ctx, bid):
        run.get("phase") == "filled" and run["counts"]["pending"] == 0, run.get("counts"))
     sw_call(driver, "OUTBOX_FLUSH")
     ok("session expiry: backend run back to RUNNING",
-       wait_for(lambda: api.get(f"/api/runs/{rid}", headers=H).json()["status"] == "RUNNING", 20))
+       wait_for(lambda: api.get(f"/api/runs/{rid}", headers=H).json()["status"] == "RUNNING", 60))
     ok("session expiry: run closed", close_run(rid))
     chaos(dynamic_ids=False)
 
@@ -279,7 +321,8 @@ def scenarios(ctx, bid):
         return sw_call(driver, "OUTBOX_STATS")["data"]["pending"] == 0
 
     ctx.route(blocked, lose_first_reply)
-    wait_for(drained, 60, 1.0)
+    wait_while_progressing(drained, lambda: (sw_call(driver, "OUTBOX_STATS")["data"]["pending"],
+                                             len(run_events(rid))), stall=60, step=1.0)
     ctx.unroute(blocked)
     rows = terminal_rows(rid)
     ok("offline: replayed after the outage, every student exactly once (lost reply de-duplicated)",
@@ -298,7 +341,7 @@ def scenarios(ctx, bid):
     tab.get_by_role("button", name="Save & Next").click()
     tab.get_by_role("button", name="Save & Preview").click()
     tab.locator("#session-user").click()
-    done = wait_for(lambda: (sw_call(driver, "RECORDER_STATE")["data"]["recording"] or {}).get("status") == "done", 15)
+    done = wait_for(lambda: (sw_call(driver, "RECORDER_STATE")["data"]["recording"] or {}).get("status") == "done", 60)
     after = portal_stats()
     ok("teach: four steps recorded without saving, previewing or navigating",
        done and tab.url == url and after["saves"] == snap["saves"] and after["previews"] == snap["previews"])

@@ -21,6 +21,13 @@ import {
 import { liveRunGate } from '../lib/batches'
 import { cn } from '../lib/cn'
 import { formatDateTime, formatMarks, shortHash } from '../lib/format'
+import { MATCH_METHOD_LABELS } from '../lib/rows'
+
+/** Provenance line of a batch's rows; none for an ordinary spreadsheet upload. */
+const SOURCE_LABEL: Record<string, string> = {
+  ocr_scan: 'Paper sheet, read on this server (offline)',
+  ai_scan: 'Scanned sheet, transcribed by AI',
+}
 
 export function VerificationPage() {
   const { batchId } = useParams()
@@ -62,6 +69,7 @@ export function VerificationPage() {
       if (statusFilter !== 'ALL' && row.final_status !== statusFilter) return false
 
       if (confidenceFilter === 'EXACT' && row.match_method !== 'EXACT') return false
+      if (confidenceFilter === 'NAME_EXACT' && row.match_method !== 'NAME_EXACT') return false
       if (confidenceFilter === 'FUZZY'
         && !['FUZZY_ENROLLMENT', 'FUZZY_NAME'].includes(row.match_method)) return false
       if (confidenceFilter === 'MANUAL' && row.match_method !== 'MANUAL') return false
@@ -230,6 +238,7 @@ export function VerificationPage() {
               >
                 <option value="ALL">Any confidence</option>
                 <option value="EXACT">Exact enrollment only</option>
+                <option value="NAME_EXACT">{MATCH_METHOD_LABELS.NAME_EXACT} only</option>
                 <option value="FUZZY">Fuzzy matches</option>
                 <option value="MANUAL">Chosen by faculty</option>
                 <option value="BELOW_95">Match below 95%</option>
@@ -289,8 +298,8 @@ export function VerificationPage() {
             <CardHeader title="File integrity" eyebrow="Provenance" />
             <CardBody className="space-y-2 text-[13px]">
               <Line label="File" value={batch.original_filename} />
-              {batch.source_type === 'ai_scan' ? (
-                <Line label="Source" value="Scanned sheet, transcribed by AI" />
+              {SOURCE_LABEL[batch.source_type] ? (
+                <Line label="Source" value={SOURCE_LABEL[batch.source_type]} />
               ) : null}
               <Line label="SHA-256" value={shortHash(batch.file_hash)} mono />
               <Line label="Uploaded by" value={batch.uploaded_by_name} />

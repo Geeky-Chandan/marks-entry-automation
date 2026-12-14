@@ -52,7 +52,19 @@ NUMERIC_KEYS = {
     "automation_backoff_ms": (0, 30000), "automation_circuit_breaker": (1, 1000),
     "automation_action_timeout_ms": (1000, 120000), "automation_type_delay_ms": (0, 500),
     "automation_artifact_keep_runs": (1, 10000),
+    "ocr_max_concurrent": (1, 4),
 }
+# Numeric settings that count something, so a fraction makes no sense.
+WHOLE_NUMBER_KEYS = {"ocr_max_concurrent"}
+# Settings limited to a fixed set of values (compared case-insensitively).
+CHOICE_KEYS = {"scan_engine": ("ocr", "claude")}
+# Labels for messages where "Key name" would read badly.
+LABELS = {"ocr_max_concurrent": "OCR sheets read at once",
+          "scan_engine": "Paper sheet reader"}
+
+
+def _label(key: str) -> str:
+    return LABELS.get(key) or key.replace('_', ' ').capitalize()
 
 
 def validate(values: Dict[str, str]) -> Optional[str]:
@@ -63,9 +75,14 @@ def validate(values: Dict[str, str]) -> Optional[str]:
         try:
             number = float(values[key])
         except (TypeError, ValueError):
-            return f"{key.replace('_', ' ').capitalize()} must be a number."
+            return f"{_label(key)} must be a number."
         if not low <= number <= high:
-            return f"{key.replace('_', ' ').capitalize()} must be between {low} and {high}."
+            return f"{_label(key)} must be between {low} and {high}."
+        if key in WHOLE_NUMBER_KEYS and number != int(number):
+            return f"{_label(key)} must be a whole number."
+    for key, choices in CHOICE_KEYS.items():
+        if key in values and str(values[key] or "").strip().lower() not in choices:
+            return f"{_label(key)} must be one of: {', '.join(choices)}."
     if "portal_selectors" in values:
         try:
             parsed = json.loads(values["portal_selectors"] or "{}")

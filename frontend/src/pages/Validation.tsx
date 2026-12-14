@@ -1,12 +1,14 @@
 import { ArrowRight, Download, RefreshCw, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import type { BatchRow } from '../api/types'
 import { AppShell } from '../components/layout/AppShell'
 import { WizardSteps } from '../components/layout/WizardSteps'
 import { IssueSummary } from '../components/review/IssueList'
 import { RowDetailModal } from '../components/review/RowDetailModal'
+import { ShownValueText } from '../components/review/ShownValue'
+import { SnippetTableRow, SnippetToggle, useSnippetRows } from '../components/review/SheetSnippet'
 import { Button } from '../components/ui/Button'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Banner, Spinner, StatTile } from '../components/ui/Feedback'
@@ -17,22 +19,29 @@ import {
   useValidateBatch, useValidationReport,
 } from '../hooks/queries'
 import { cn } from '../lib/cn'
+import { formatSeconds, isUncertainReading, scanNoticeFrom } from '../lib/scan'
 import { shortHash } from '../lib/format'
+import { rowSearchText, shownEnrollment, shownName } from '../lib/rows'
 
-const FILTERS = [
+type FilterId = 'ALL' | 'ERROR' | 'WARNING' | 'ANOMALY' | 'VALID' | 'UNCERTAIN'
+
+const FILTERS: readonly { id: FilterId; label: string }[] = [
   { id: 'ALL', label: 'All records' },
   { id: 'ERROR', label: 'Errors' },
   { id: 'WARNING', label: 'Warnings' },
   { id: 'ANOMALY', label: 'Anomalies' },
   { id: 'VALID', label: 'Clean' },
-] as const
+]
 
-type FilterId = (typeof FILTERS)[number]['id']
+const COLUMNS = 7
 
 export function ValidationPage() {
   const { batchId } = useParams()
   const id = Number(batchId)
   const navigate = useNavigate()
+  // Set by the upload page right after a paper sheet was read.
+  const scanNotice = scanNoticeFrom(useLocation().state)
+  const snippets = useSnippetRows()
 
   const { data: batch, isLoading } = useBatch(id)
   const { data: rows } = useRows(id)
@@ -62,6 +71,13 @@ export function ValidationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows])
 
+  const uncertainCount = useMemo(() => (rows ?? []).filter(isUncertainReading).length, [rows])
+  // "Uncertain reading" is offered only for rows read from paper (and stays
+  // while selected, so the list never loses its highlighted filter).
+  const filters = uncertainCount > 0 || filter === 'UNCERTAIN'
+    ? [...FILTERS, { id: 'UNCERTAIN' as const, label: `Uncertain reading (${uncertainCount})` }]
+    : FILTERS
+
   const visible = useMemo(() => {
     let list = rows ?? []
     if (filter === 'ERROR') list = list.filter((row) => row.validation_status === 'ERROR')
@@ -70,10 +86,11 @@ export function ValidationPage() {
     if (filter === 'ANOMALY') {
       list = list.filter((row) => row.issues.some((issue) => issue.code.startsWith('ANOMALY')))
     }
+    if (filter === 'UNCERTAIN') list = list.filter(isUncertainReading)
     const needle = search.trim().toLowerCase()
     if (needle) {
-      list = list.filter((row) =>
-        `${row.raw_enrollment} ${row.raw_name} ${row.raw_marks}`.toLowerCase().includes(needle))
+      // Matched roster values count too: a names-only sheet is found by enrollment number.
+      list = list.filter((row) => rowSearchText(row).includes(needle))
     }
     return list
   }, [rows, filter, search])
@@ -100,6 +117,29 @@ export function ValidationPage() {
         <StatTile label="Warnings" value={counts?.warnings ?? 0} tone={counts?.warnings ? 'warn' : 'neutral'} />
         <StatTile label="Anomaly flags" value={counts?.anomalies ?? 0} tone={counts?.anomalies ? 'info' : 'neutral'} />
       </div>
+
+      {scanNotice ? (
+        <Banner
+          tone={scanNotice.warnings.length > 0 ? 'warn' : 'info'}
+          className="mb-5"
+          title={`Read from the paper sheet${scanNotice.sheetTitle ? ` “${scanNotice.sheetTitle}”` : ''}`}
+        >
+          <p>
+            {scanNotice.pages > 0
+              ? `${scanNotice.pages} page${scanNotice.pages === 1 ? '' : 's'} read`
+                + (scanNotice.seconds > 0 ? ` in ${formatSeconds(scanNotice.seconds)}` : '') + '. '
+              : ''}
+            {uncertainCount > 0
+              ? `${uncertainCount} record${uncertainCount === 1 ? ' was' : 's were'} read with low certainty and ${uncertainCount === 1 ? 'is' : 'are'} shown with a picture of the row: compare ${uncertainCount === 1 ? 'it' : 'them'} with the paper.`
+              : 'Every record was read clearly.'}
+          </p>
+          {scanNotice.warnings.length > 0 ? (
+            <ul className="mt-1.5 space-y-0.5">
+              {scanNotice.warnings.map((warning) => <li key={warning}>· {warning}</li>)}
+            </ul>
+          ) : null}
+        </Banner>
+      ) : null}
 
       {blocked ? (
         <Banner tone="bad" className="mb-5" title="Some records cannot go forward">
@@ -165,7 +205,7 @@ export function ValidationPage() {
         />
 
         <div className="flex flex-wrap gap-1.5 border-b border-line px-5 py-3">
-          {FILTERS.map((entry) => (
+          {filters.map((entry) => (
             <button
               key={entry.id}
               type="button"
@@ -199,38 +239,57 @@ export function ValidationPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((row) => (
-                <tr
-                  key={row.id}
-                  className={cn(
-                    'border-b border-line last:border-0 hover:bg-paper/60',
-                    row.validation_status === 'ERROR' && 'bg-bad-bg/40',
-                  )}
-                >
-                  <td className="px-4 py-2.5 font-mono text-[12px] text-ink-300">{row.row_number}</td>
-                  <td className="px-4 py-2.5 font-mono text-[12px] text-ink">
-                    {row.raw_enrollment || <span className="text-bad">missing</span>}
-                  </td>
-                  <td className="px-4 py-2.5 text-ink">
-                    {row.raw_name || <span className="text-warn">missing</span>}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-ink">
-                    {row.raw_marks || '—'}
-                  </td>
-                  <td className="px-4 py-2.5"><StatusPill status={row.validation_status} /></td>
-                  <td className="px-4 py-2.5 max-w-[22rem]">
-                    <IssueSummary issues={row.issues} />
-                    {row.issues[0] ? (
-                      <p className="mt-0.5 truncate text-[12px] text-ink-500">{row.issues[0].message}</p>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <Button size="sm" variant="secondary" onClick={() => setSelected(row)}>
-                      {editable ? 'Fix' : 'View'}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
+              {visible.map((row) => {
+                const open = snippets.isOpen(row)
+                return (
+                  <Fragment key={row.id}>
+                    <tr
+                      data-testid="validation-row"
+                      className={cn(
+                        'border-b border-line hover:bg-paper/60',
+                        open ? 'border-b-0' : 'last:border-0',
+                        row.validation_status === 'ERROR' && 'bg-bad-bg/40',
+                      )}
+                    >
+                      <td className="px-4 py-2.5 font-mono text-[12px] text-ink-300">
+                        <span className="flex items-center gap-2">
+                          {row.row_number}
+                          {row.has_snippet ? (
+                            <SnippetToggle
+                              open={open}
+                              rowNumber={row.row_number}
+                              emphasis={isUncertainReading(row)}
+                              onToggle={() => snippets.toggle(row)}
+                            />
+                          ) : null}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-ink" data-testid="row-enrollment">
+                        <ShownValueText value={shownEnrollment(row)} mono />
+                      </td>
+                      <td className="px-4 py-2.5 text-ink" data-testid="row-name">
+                        <ShownValueText value={shownName(row)} />
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-ink">
+                        {row.raw_marks || <span className="text-ink-300">—</span>}
+                      </td>
+                      <td className="px-4 py-2.5"><StatusPill status={row.validation_status} /></td>
+                      <td className="px-4 py-2.5 max-w-[22rem]">
+                        <IssueSummary issues={row.issues} />
+                        {row.issues[0] ? (
+                          <p className="mt-0.5 truncate text-[12px] text-ink-500">{row.issues[0].message}</p>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <Button size="sm" variant="secondary" onClick={() => setSelected(row)}>
+                          {editable ? 'Fix' : 'View'}
+                        </Button>
+                      </td>
+                    </tr>
+                    {open ? <SnippetTableRow batchId={batch.id} row={row} colSpan={COLUMNS} /> : null}
+                  </Fragment>
+                )
+              })}
             </tbody>
           </table>
         </div>

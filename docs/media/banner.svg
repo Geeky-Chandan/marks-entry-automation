@@ -1,0 +1,352 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">Marks Entry Automation</title>
+  <desc id="banner-desc">A paper mark sheet and a spreadsheet flow into a browser that types each mark and reads it back, then into a legacy exam portal that shows a green check mark. Playwright engine, Chrome MV3 extension, offline OCR.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1120"/>
+      <stop offset="0.55" stop-color="#141A3C"/>
+      <stop offset="1" stop-color="#082F3A"/>
+    </linearGradient>
+    <radialGradient id="glow-teal" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2DD4BF" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2DD4BF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-violet" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-sky" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-green" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22C55E" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="title-fill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5EEAD4"/>
+      <stop offset="0.5" stop-color="#7DD3FC"/>
+      <stop offset="1" stop-color="#C4B5FD"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#5EEAD4" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="progress-fill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="dot-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.30" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0.75" stop-color="#FFFFFF" stop-opacity="1"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#FFFFFF" fill-opacity="0.08"/>
+    </pattern>
+    <mask id="dot-mask">
+      <rect width="1280" height="320" fill="url(#dot-fade)"/>
+    </mask>
+    <clipPath id="card">
+      <rect width="1280" height="320" rx="20"/>
+    </clipPath>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#020617" flood-opacity="0.55"/>
+    </filter>
+    <filter id="shadow-soft" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#020617" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace; }
+    .hand { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive; }
+
+    /* Motion only for people who have not asked for less. Without it the
+       banner is a complete still: every row typed, read back and ticked,
+       and the portal confirmed. The 9 s cycle starts (negative delay) on that
+       same finished frame, then clears and fills the sheet row by row. */
+    @media (prefers-reduced-motion: no-preference) {
+      .flow { animation: flow 1.2s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -18; } }
+
+      .float-a { animation: float 6s ease-in-out infinite; }
+      .float-b { animation: float 6s ease-in-out -3s infinite; }
+      @keyframes float { 50% { transform: translateY(-4px); } }
+
+      .caret { animation: blink 1s steps(1) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+
+      .band { animation: band 9s ease-in-out -7.9s infinite; }
+      @keyframes band {
+        0%, 2%   { opacity: 0; transform: translateY(0); }
+        4%, 14%  { opacity: 1; transform: translateY(0); }
+        16%, 26% { transform: translateY(19px); }
+        28%, 38% { transform: translateY(38px); }
+        40%, 50% { transform: translateY(57px); }
+        52%, 62% { transform: translateY(76px); }
+        64%, 92% { opacity: 1; transform: translateY(95px); }
+        97%, 100% { opacity: 0; transform: translateY(95px); }
+      }
+
+      .v0, .v1, .v2, .v3, .v4, .v5 { animation: 9s linear -7.9s infinite; }
+      .v0 { animation-name: v0; } .v1 { animation-name: v1; } .v2 { animation-name: v2; }
+      .v3 { animation-name: v3; } .v4 { animation-name: v4; } .v5 { animation-name: v5; }
+      @keyframes v0 { 0%, 8%  { opacity: 0; } 10%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+      @keyframes v1 { 0%, 20% { opacity: 0; } 22%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+      @keyframes v2 { 0%, 32% { opacity: 0; } 34%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+      @keyframes v3 { 0%, 44% { opacity: 0; } 46%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+      @keyframes v4 { 0%, 56% { opacity: 0; } 58%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+      @keyframes v5 { 0%, 68% { opacity: 0; } 70%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+
+      .k0, .k1, .k2, .k3, .k4, .k5, .r0, .r1, .r2, .r3, .r4, .badge, .pulse {
+        transform-box: fill-box; transform-origin: center;
+        animation: 9s ease-out -7.9s infinite;
+      }
+      .k0 { animation-name: k0; } .k1 { animation-name: k1; } .k2 { animation-name: k2; }
+      .k3 { animation-name: k3; } .k4 { animation-name: k4; } .k5 { animation-name: k5; }
+      @keyframes k0 { 0%, 12% { opacity: 0; transform: scale(0.3); } 14% { opacity: 1; transform: scale(1.2); } 16%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes k1 { 0%, 24% { opacity: 0; transform: scale(0.3); } 26% { opacity: 1; transform: scale(1.2); } 28%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes k2 { 0%, 36% { opacity: 0; transform: scale(0.3); } 38% { opacity: 1; transform: scale(1.2); } 40%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes k3 { 0%, 48% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1.2); } 52%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes k4 { 0%, 60% { opacity: 0; transform: scale(0.3); } 62% { opacity: 1; transform: scale(1.2); } 64%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes k5 { 0%, 72% { opacity: 0; transform: scale(0.3); } 74% { opacity: 1; transform: scale(1.2); } 76%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+
+      .r0 { animation-name: r0; } .r1 { animation-name: r1; } .r2 { animation-name: r2; }
+      .r3 { animation-name: r3; } .r4 { animation-name: r4; }
+      @keyframes r0 { 0%, 75% { opacity: 0; transform: scale(0.3); } 77%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes r1 { 0%, 76% { opacity: 0; transform: scale(0.3); } 78%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes r2 { 0%, 77% { opacity: 0; transform: scale(0.3); } 79%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes r3 { 0%, 78% { opacity: 0; transform: scale(0.3); } 80%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+      @keyframes r4 { 0%, 79% { opacity: 0; transform: scale(0.3); } 81%, 92% { opacity: 1; transform: scale(1); } 97%, 100% { opacity: 0; } }
+
+      .badge { animation-name: badge; }
+      @keyframes badge { 0%, 81% { opacity: 0; transform: scale(0.4); } 84% { opacity: 1; transform: scale(1.15); } 87%, 94% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(1); } }
+      .pulse { animation-name: pulse; }
+      @keyframes pulse { 0%, 84% { opacity: 0; transform: scale(1); } 85% { opacity: 0.8; transform: scale(1); } 94%, 100% { opacity: 0; transform: scale(1.9); } }
+
+      .progress { transform-box: fill-box; transform-origin: left center; animation: progress 9s linear -7.9s infinite; }
+      @keyframes progress {
+        0%   { transform: scaleX(0.02); }
+        14%  { transform: scaleX(0.167); }
+        26%  { transform: scaleX(0.333); }
+        38%  { transform: scaleX(0.5); }
+        50%  { transform: scaleX(0.667); }
+        62%  { transform: scaleX(0.833); }
+        74%, 94% { transform: scaleX(1); }
+        98%, 100% { transform: scaleX(0.02); }
+      }
+    }
+  </style>
+
+  <!-- Card -->
+  <g clip-path="url(#card)">
+    <rect width="1280" height="320" fill="url(#bg)"/>
+    <circle cx="180" cy="-40" r="320" fill="url(#glow-violet)"/>
+    <circle cx="930" cy="170" r="330" fill="url(#glow-teal)"/>
+    <circle cx="1250" cy="340" r="240" fill="url(#glow-sky)"/>
+    <rect width="1280" height="320" fill="url(#dots)" mask="url(#dot-mask)"/>
+  </g>
+  <rect x="0.75" y="0.75" width="1278.5" height="318.5" rx="19.5" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
+
+  <!-- Words -->
+  <g class="sans">
+    <rect x="64" y="54" width="26" height="3.5" rx="1.75" fill="#2DD4BF"/>
+    <text x="100" y="60" font-size="16" font-weight="700" letter-spacing="3" fill="#5EEAD4">PLAYWRIGHT · CHROME MV3 · OFFLINE OCR</text>
+    <text x="60" y="130" font-size="64" font-weight="800" letter-spacing="-1.5" fill="#F8FAFC">Marks Entry</text>
+    <text x="60" y="196" font-size="64" font-weight="800" letter-spacing="-1.5" fill="url(#title-fill)">Automation</text>
+    <text x="64" y="236" font-size="21" fill="#CBD5E1">Approved exam marks into a portal with no API.</text>
+    <text x="64" y="264" font-size="21" fill="#CBD5E1">Every value read back. Every page save proven.</text>
+  </g>
+
+  <!-- Inputs: a spreadsheet behind a hand-written paper sheet -->
+  <g class="float-b">
+    <g transform="translate(646 146) rotate(-9)" filter="url(#shadow-soft)">
+      <rect x="-50" y="-64" width="100" height="128" rx="8" fill="#ECFDF5"/>
+      <path d="M-50 -56 Q-50 -64 -42 -64 H42 Q50 -64 50 -56 V-44 H-50 Z" fill="#16A34A"/>
+      <rect x="-40" y="-57" width="36" height="5" rx="2.5" fill="#DCFCE7"/>
+      <g stroke="#A7F3D0" stroke-width="1">
+        <path d="M-22 -44 V64 M18 -44 V64"/>
+        <path d="M-50 -28 H50 M-50 -12 H50 M-50 4 H50 M-50 20 H50 M-50 36 H50 M-50 52 H50"/>
+      </g>
+      <g fill="#34D399">
+        <rect x="-44" y="-38" width="16" height="4" rx="2"/><rect x="-16" y="-38" width="26" height="4" rx="2"/><rect x="24" y="-38" width="12" height="4" rx="2"/>
+        <rect x="-44" y="-22" width="16" height="4" rx="2"/><rect x="-16" y="-22" width="20" height="4" rx="2"/><rect x="24" y="-22" width="10" height="4" rx="2"/>
+        <rect x="-44" y="-6" width="16" height="4" rx="2"/><rect x="-16" y="-6" width="28" height="4" rx="2"/><rect x="24" y="-6" width="12" height="4" rx="2"/>
+        <rect x="-44" y="10" width="16" height="4" rx="2"/><rect x="-16" y="10" width="22" height="4" rx="2"/><rect x="24" y="10" width="12" height="4" rx="2"/>
+        <rect x="-44" y="26" width="16" height="4" rx="2"/><rect x="-16" y="26" width="25" height="4" rx="2"/><rect x="24" y="26" width="10" height="4" rx="2"/>
+        <rect x="-44" y="42" width="16" height="4" rx="2"/><rect x="-16" y="42" width="18" height="4" rx="2"/><rect x="24" y="42" width="12" height="4" rx="2"/>
+      </g>
+    </g>
+  </g>
+
+  <g class="float-a">
+    <g transform="translate(692 166) rotate(4)" filter="url(#shadow)">
+      <path d="M-51 -74 H42 L56 -60 V69 Q56 74 51 74 H-51 Q-56 74 -56 69 V-69 Q-56 -74 -51 -74 Z" fill="#FFFDF5"/>
+      <path d="M42 -74 V-61 Q42 -60 43 -60 H56 Z" fill="#E9E1C8"/>
+      <rect x="-44" y="-64" width="52" height="4" rx="2" fill="#64748B"/>
+      <rect x="-44" y="-56" width="34" height="3" rx="1.5" fill="#94A3B8"/>
+      <path d="M-36 -46 V70" stroke="#FCA5A5" stroke-width="1"/>
+      <path d="M-52 -34 H52 M-52 -16 H52 M-52 2 H52 M-52 20 H52 M-52 38 H52 M-52 56 H52" stroke="#BFDBFE" stroke-width="1"/>
+      <g fill="none" stroke="#1E3A8A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-31 -38 c2.5 -5 5 -5 7 0 s4.5 5 7 0 s4.5 -5 7 0 s4.5 5 7 0 s3 -4 5 -1"/>
+        <path d="M-31 -20 c2 -6 5 -6 7 0 s4 4 6 0 s4 -5 7 0 s3 3 5 0"/>
+        <path d="M-31 -2 c3 -5 5 -5 7 0 s4.5 5 7 0 s4.5 -5 7 0 s4.5 5 7 0 s4 -5 7 0"/>
+        <path d="M-31 16 c2 -5 5 -5 7 0 s4.5 5 7 0 s4 -6 7 0"/>
+        <path d="M-31 34 c2.5 -6 5 -6 7 0 s4.5 5 7 0 s4.5 -5 7 0 s4.5 5 7 0"/>
+        <path d="M-31 52 c2 -5 5 -5 7 0 s4 5 7 0 s4.5 -5 7 0 s3 3 5 0"/>
+      </g>
+      <g class="hand" font-size="12" fill="#1D4ED8" text-anchor="middle">
+        <text x="25" y="-37">23</text>
+        <path d="M17 -41.5 H33" stroke="#1D4ED8" stroke-width="1.3" stroke-linecap="round"/>
+        <text x="44" y="-37">28</text>
+        <text x="36" y="-19">AB</text>
+        <text x="36" y="-1">17.5</text>
+        <text x="36" y="17">35</text>
+        <path d="M27 32 c3 -7 4 4 7 -2 s3 -6 5 1 s2 4 6 -3" fill="none" stroke="#1D4ED8" stroke-width="1.3" stroke-linecap="round"/>
+        <ellipse cx="36" cy="30" rx="15" ry="8" fill="none" stroke="#F59E0B" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+        <text x="36" y="53">31</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Flow: inputs -> browser -->
+  <path class="flow" d="M758 160 H792" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 9" fill="none"/>
+  <path d="M789 154.5 L795 160 L789 165.5" stroke="#5EEAD4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+  <!-- Browser: the engine or the extension typing marks and reading them back -->
+  <g filter="url(#shadow)">
+    <rect x="800" y="46" width="252" height="228" rx="14" fill="#F8FAFC"/>
+  </g>
+  <path d="M814 46 H1038 Q1052 46 1052 60 V76 H800 V60 Q800 46 814 46 Z" fill="#E2E8F0"/>
+  <path d="M800 76.5 H1052" stroke="#CBD5E1" stroke-width="1"/>
+  <circle cx="817" cy="61" r="4.5" fill="#F87171"/>
+  <circle cx="831" cy="61" r="4.5" fill="#FBBF24"/>
+  <circle cx="845" cy="61" r="4.5" fill="#34D399"/>
+  <rect x="860" y="53" width="150" height="16" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <rect x="868" y="60" width="6" height="5" rx="1" fill="#64748B"/>
+  <path d="M869 60 V58.6 A2 2 0 0 1 873 58.6 V60" fill="none" stroke="#64748B" stroke-width="1.2"/>
+  <rect x="880" y="59" width="78" height="4" rx="2" fill="#94A3B8"/>
+  <path transform="translate(1022 53)" d="M3 5 H6 A2 2 0 1 1 10 5 H13 V8 A2 2 0 1 1 13 12 V15 H3 Z" fill="#0D9488"/>
+
+  <rect x="814" y="88" width="92" height="7" rx="3.5" fill="#334155"/>
+  <rect x="814" y="100" width="58" height="5" rx="2.5" fill="#94A3B8"/>
+  <rect x="990" y="86" width="48" height="16" rx="8" fill="#E0F2FE"/>
+  <text class="sans" x="1014" y="97.6" font-size="9" font-weight="700" fill="#0369A1" text-anchor="middle">p. 2 / 6</text>
+
+  <rect x="810" y="112" width="232" height="15" rx="4" fill="#E2E8F0"/>
+  <g fill="#94A3B8">
+    <rect x="818" y="117.5" width="34" height="4" rx="2"/>
+    <rect x="870" y="117.5" width="28" height="4" rx="2"/>
+    <rect x="966" y="117.5" width="30" height="4" rx="2"/>
+  </g>
+
+  <!-- the row being typed: the last one in the still; slides down the sheet when animated -->
+  <g class="band" transform="translate(0 95)">
+    <rect x="810" y="131" width="232" height="19" fill="#CCFBF1"/>
+    <rect x="810" y="131" width="3" height="19" fill="#14B8A6"/>
+  </g>
+
+  <g stroke="#E2E8F0" stroke-width="1">
+    <path d="M810 150.5 H1042 M810 169.5 H1042 M810 188.5 H1042 M810 207.5 H1042 M810 226.5 H1042"/>
+  </g>
+  <g fill="#94A3B8">
+    <rect x="818" y="138" width="40" height="5" rx="2.5"/>
+    <rect x="818" y="157" width="40" height="5" rx="2.5"/>
+    <rect x="818" y="176" width="40" height="5" rx="2.5"/>
+    <rect x="818" y="195" width="40" height="5" rx="2.5"/>
+    <rect x="818" y="214" width="40" height="5" rx="2.5"/>
+    <rect x="818" y="233" width="40" height="5" rx="2.5"/>
+  </g>
+  <g fill="#CBD5E1">
+    <rect x="870" y="138" width="66" height="5" rx="2.5"/>
+    <rect x="870" y="157" width="50" height="5" rx="2.5"/>
+    <rect x="870" y="176" width="72" height="5" rx="2.5"/>
+    <rect x="870" y="195" width="58" height="5" rx="2.5"/>
+    <rect x="870" y="214" width="62" height="5" rx="2.5"/>
+    <rect x="870" y="233" width="46" height="5" rx="2.5"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1">
+    <rect x="962" y="133.5" width="46" height="14" rx="4"/>
+    <rect x="962" y="152.5" width="46" height="14" rx="4"/>
+    <rect x="962" y="171.5" width="46" height="14" rx="4"/>
+    <rect x="962" y="190.5" width="46" height="14" rx="4"/>
+    <rect x="962" y="209.5" width="46" height="14" rx="4"/>
+    <rect x="962" y="228.5" width="46" height="14" rx="4"/>
+  </g>
+  <g class="mono" font-size="10" fill="#0F172A" text-anchor="middle">
+    <text class="v0" x="985" y="144">28</text>
+    <text class="v1" x="985" y="163">AB</text>
+    <text class="v2" x="985" y="182">17.5</text>
+    <text class="v3" x="985" y="201">35</text>
+    <text class="v4" x="985" y="220">22</text>
+    <text class="v5" x="985" y="239">31</text>
+  </g>
+  <g class="band" transform="translate(0 95)">
+    <rect x="962" y="133.5" width="46" height="14" rx="4" fill="none" stroke="#14B8A6" stroke-width="1.6"/>
+    <path class="caret" d="M969 136.5 V144.5" stroke="#0F766E" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g class="k0"><circle cx="1025" cy="140.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1022.4 140.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="k1"><circle cx="1025" cy="159.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1022.4 159.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="k2"><circle cx="1025" cy="178.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1022.4 178.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="k3"><circle cx="1025" cy="197.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1022.4 197.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="k4"><circle cx="1025" cy="216.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1022.4 216.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="k5"><circle cx="1025" cy="235.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1022.4 235.6 l1.8 1.9 l3.4 -3.7"/></g>
+  </g>
+
+  <rect x="814" y="256" width="120" height="5" rx="2.5" fill="#E2E8F0"/>
+  <rect class="progress" x="814" y="256" width="120" height="5" rx="2.5" fill="url(#progress-fill)"/>
+  <rect x="968" y="250" width="72" height="17" rx="8.5" fill="#0F766E"/>
+  <text class="sans" x="1004" y="261.6" font-size="9.5" font-weight="700" fill="#F0FDFA" text-anchor="middle">Save &amp; Next</text>
+
+  <!-- Flow: browser -> portal -->
+  <path class="flow" d="M1058 160 H1088" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 9" fill="none"/>
+  <path d="M1085 154.5 L1091 160 L1085 165.5" stroke="#5EEAD4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+  <!-- The legacy exam portal, reconciled -->
+  <g filter="url(#shadow)">
+    <rect x="1096" y="72" width="126" height="180" rx="14" fill="#F1F5F9"/>
+  </g>
+  <path d="M1110 72 H1208 Q1222 72 1222 86 V132 H1096 V86 Q1096 72 1110 72 Z" fill="#1E3A8A"/>
+  <g transform="translate(1159 106) scale(0.78)" fill="#E0E7FF">
+    <path d="M-30 -8 L0 -26 L30 -8 Z"/>
+    <rect x="-30" y="-6" width="60" height="5" rx="1"/>
+    <rect x="-24" y="1" width="7" height="22" rx="1"/>
+    <rect x="-10.5" y="1" width="7" height="22" rx="1"/>
+    <rect x="3.5" y="1" width="7" height="22" rx="1"/>
+    <rect x="17" y="1" width="7" height="22" rx="1"/>
+    <rect x="-33" y="25" width="66" height="5" rx="1"/>
+  </g>
+  <g fill="#94A3B8">
+    <rect x="1108" y="149" width="46" height="5" rx="2.5"/>
+    <rect x="1108" y="169" width="38" height="5" rx="2.5"/>
+    <rect x="1108" y="189" width="50" height="5" rx="2.5"/>
+    <rect x="1108" y="209" width="42" height="5" rx="2.5"/>
+    <rect x="1108" y="229" width="46" height="5" rx="2.5"/>
+  </g>
+  <g fill="#475569">
+    <rect x="1166" y="149" width="16" height="5" rx="2.5"/>
+    <rect x="1166" y="169" width="14" height="5" rx="2.5"/>
+    <rect x="1166" y="189" width="18" height="5" rx="2.5"/>
+    <rect x="1166" y="209" width="14" height="5" rx="2.5"/>
+    <rect x="1166" y="229" width="16" height="5" rx="2.5"/>
+  </g>
+  <g fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g class="r0"><circle cx="1204" cy="151.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1201.4 151.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="r1"><circle cx="1204" cy="171.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1201.4 171.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="r2"><circle cx="1204" cy="191.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1201.4 191.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="r3"><circle cx="1204" cy="211.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1201.4 211.6 l1.8 1.9 l3.4 -3.7"/></g>
+    <g class="r4"><circle cx="1204" cy="231.5" r="5.5" fill="#22C55E" stroke="none"/><path d="M1201.4 231.6 l1.8 1.9 l3.4 -3.7"/></g>
+  </g>
+
+  <circle class="pulse" cx="1219" cy="76" r="22" fill="none" stroke="#4ADE80" stroke-width="2" opacity="0"/>
+  <g class="badge">
+    <circle cx="1219" cy="76" r="54" fill="url(#glow-green)"/>
+    <circle cx="1219" cy="76" r="24" fill="#0B1120"/>
+    <circle cx="1219" cy="76" r="21" fill="#22C55E"/>
+    <path d="M1209.5 76.5 l6.5 6.5 l13 -14" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -120,6 +120,13 @@ class BatchRowOut(BaseModel):
     candidates: List[MatchCandidate] = []
     recommendation: Optional[Recommendation] = None
     source_note: str = ""
+    # Rows read from a paper sheet by OCR: the page they were read from
+    # (1-based), the reader's confidence (0-1) and whether
+    # GET /api/scan/batches/{id}/rows/{row_id}/snippet has a picture of the
+    # row. Null / false for spreadsheet uploads.
+    source_page: Optional[int] = None
+    source_confidence: Optional[float] = None
+    has_snippet: bool = False
     ai_advice: Optional[Dict[str, Any]] = None
     final_status: str
     portal_confirmed: bool
@@ -151,6 +158,27 @@ class BatchOut(BaseModel):
     dry_run_passed: bool = False
     source_type: str = "sheet"
     ai_insights: Optional[Dict[str, Any]] = None
+
+
+class ScanStatusOut(BaseModel):
+    """GET /api/scan/status."""
+    available: bool
+    engine: str                   # "ocr" | "claude": what a one-file upload uses now
+    max_files: int
+    max_file_mb: int
+    accepted: List[str]           # file extensions, lower case with the dot
+    seconds_per_page: float       # typical reading time of one page on this server
+
+
+class ScanResultOut(BaseModel):
+    """POST /api/scan (and POST /api/ai/scan): the batch made from a paper sheet."""
+    batch: BatchOut
+    uncertain: int                # rows read with low certainty, held for review
+    warnings: List[str] = []
+    sheet_title: str = ""
+    pages: int                    # pages read across every file
+    seconds: float                # time spent reading
+    engine: str                   # "ocr" | "claude"
 
 
 class BatchSummary(BaseModel):

@@ -225,7 +225,7 @@ Twenty deliberate defects. Quote these row numbers directly.
 | 14 | "fifteen" | `MARKS_FORMAT` — blocked |
 | 16 | `AB` | Recorded as absent, carried through |
 | 18 | "I. Ghosh" | Initial expanded to Ishita Ghosh, 90% |
-| 20 | no enrollment number | `ENROLLMENT_MISSING` — blocked |
+| 20 | no enrollment number | `ENROLLMENT_MISSING` warning; matched by name (`NAME_EXACT`) to Paras Bhatia and ready |
 | **22** | `01813302722` / **"Tanvi Bhardwaj"** | **Roll number is perfect, student is not.** Name agreement 54% → held for review |
 | 24 | 16.25 | `MARKS_PRECISION` warning, allowed |
 | 26 | 2 out of 20 | `ANOMALY_OUTLIER` — 3.8σ below the class mean |
@@ -272,6 +272,107 @@ Search by filename, course or faculty; filter by status.
 The original file is stored on the server with a SHA-256 hash and re-parsed
 there. The browser copy is only for the preview — the server never trusts it.
 
+**Names only, or enrollment numbers only.** A sheet needs a marks column plus
+an enrollment number column, a student name column, or both. If one of the two
+is missing, leave its dropdown empty. The banner only asks for what is really
+needed ("marks" or "enrollment or name"). How such rows are matched is described
+under [Name-only and enrollment-only sheets](#name-only-and-enrollment-only-sheets)
+below.
+
+#### Paper mark sheet: photo, scan or PDF
+
+If the marks are only on paper, you do not need to type them into Excel first.
+At the top of the upload page, under **What are you uploading?**, choose **Paper
+sheet** ("Photo, scan or PDF — read on this server, offline"). The sheet is read
+by a free OCR engine that runs on the server itself. No AI service or API key
+is involved, and the picture never leaves the server.
+
+1. **Add the pages.** Drop the files on the drop zone or click **Choose files**.
+   It accepts JPG, PNG, WEBP, BMP, TIFF or PDF, up to 10 files of up to 20 MB
+   each and 10 pages in total. Each file shows a thumbnail (or a PDF icon with
+   its page count) and its size.
+2. **Put them in page order.** A class list photographed in two or three parts
+   is one sheet: add every photo, then use the up/down arrows under
+   **Files in reading order** so page 1 comes first. All files become **one
+   batch**. If two photos overlap (the last rows of page 1 appear again at the
+   top of page 2), the repeated rows are read once and a note says so.
+3. Pick the **Course and assessment**, add a note if you like, and click
+   **Read the sheet**. A timer shows how long the reading has taken against the
+   usual time. Allow from about 6 seconds to half a minute per page on a laptop,
+   depending on the page and how busy the server is. The page waits up to 5 minutes.
+4. You land on **Validation** with a summary such as *"Read 25 rows from 2 pages;
+   3 need checking against the paper."*, the sheet's title as read, and any notes
+   from the reader.
+
+**Photographing tips** (the same tips appear on the page):
+
+- Lay the sheet **flat, in good light**, with no shadow or fold across the marks.
+- Keep the **whole table in the frame**, header row included (S.No /
+  Enrollment No. / Name / Marks). The header tells the reader which column is
+  which.
+- Hold the phone roughly square to the page. A tilted or sideways photo is
+  straightened automatically, and so is a phone photo stored sideways, but a
+  strongly angled shot loses detail.
+- **One photo per page.** For a long list, take several photos that overlap by a
+  row or two rather than one tiny photo.
+- A scanner PDF works best. Screenshots and forwarded messaging-app photos also
+  work, because small pictures are enlarged before reading.
+
+**What the reader never does: guess.** A value is marked *clear* only when the
+text is unambiguous and the engine is confident. Anything else is flagged
+*uncertain* (a plausible value was read) or *illegible* (nothing trustworthy;
+the marks cell is left empty so no number is ever invented). Struck-out
+corrections (`23` crossed out, `28` written beside it) are read as the
+correction but flagged. `AB` is read as absent. A mark above the maximum is
+reported as written, so validation can stop it.
+
+##### Reviewing flagged rows with the handwriting shown
+
+Every row read from paper keeps a picture of that line of the sheet.
+
+- On **Validation**, the **Uncertain reading (N)** filter lists the rows the
+  reader was unsure of. Their issue reads `READING_UNCERTAIN`, with the raw
+  reading in the message.
+- Uncertain rows open with their picture **already showing**. Other rows have a
+  **Sheet** button to show it. Click the picture to enlarge it; **Esc** closes
+  only the enlarged picture.
+- **Fix** opens the record. The picture of the row (**On the sheet · page N**,
+  with the reading confidence) sits above the values as read: **Enrollment as
+  read**, **Name as read**, **Marks as read**. Compare them, correct anything
+  wrong, and **Save changes**. Use **Skip this record** if the line cannot be
+  read even by you.
+- Uncertain rows are **always held for review** in Matching, and **Accept all
+  above 92%** leaves them out on purpose: someone has to look at each one.
+
+##### Name-only and enrollment-only sheets
+
+Teachers often write only names, or only enrollment numbers. Both are accepted,
+from a spreadsheet or from paper:
+
+- **Enrollment numbers only:** each row is matched by its number, exactly as
+  before. A missing name gives a `NAME_MISSING` warning only.
+- **Names only:** each row is matched by name. A missing enrollment number is a
+  warning (`ENROLLMENT_MISSING`), not an error. The method column then says
+  **Name (exact)** for a row accepted automatically.
+- A name is accepted **without a person only when it is exactly one roster
+  student's name** and nothing else is in doubt. "Exactly" ignores case,
+  spacing, dots, hyphens, word order and titles, and reads *Kr*/*Kr.* as
+  *Kumar*/*Kumari* and *Md*/*Mohd* as *Mohammad*. It also requires that no other
+  student has that name or a longer name containing it, that no other row
+  already took the student, and that the row was read clearly.
+- **Everything else is held for review** with suggestions. That covers initials
+  ("R. Khanna" suggests Rishabh Khanna), part of a name ("Vaibhav" when Vaibhav
+  Singh is also enrolled), misspellings, unknown names, and a name that fits two
+  students ("Harshit R." lists both Harshit Rana and Harshit Rawat with no
+  single suggestion). A name-only guess never shows more than 90%, so **Accept
+  all above 92%** never sweeps it up.
+- Where no single student is suggested, the row has **no Accept button**: open
+  **Review** and pick the student yourself, or skip the record.
+- A row with neither a name nor an enrollment number is an error
+  (`IDENTITY_MISSING`). Two rows with the same name and no number give
+  `DUPLICATE_NAME`. If two rows end up on the same student, both are held and
+  approval stays blocked until one is skipped.
+
 ### 7.5 Validation results — step 2
 
 Four counters: total, errors, warnings, anomaly flags.
@@ -281,8 +382,8 @@ right.
 
 - **Fix** on any row opens the record. Correct the value and **Save changes**;
   the counters update immediately.
-- If a record cannot be repaired (blank enrollment, duplicate), open it and use
-  **Skip this record**. It stays in the audit trail but is excluded from
+- If a record cannot be repaired (no enrollment number and no name, duplicate),
+  open it and use **Skip this record**. It stays in the audit trail but is excluded from
   submission.
 - **Download validation report** produces a CSV of every issue.
 - **Continue to matching** is disabled while any error remains. That is
@@ -586,7 +687,7 @@ Every change is written to the audit log.
 With the portal and backend running against a **fresh** database, in order:
 
 ```bash
-python backend/test_end_to_end.py             # 53 checks
+python backend/test_end_to_end.py             # 54 checks
 python backend/test_recovery_and_reports.py   # 29 checks
 python backend/test_extension_api.py          # 17 checks
 python backend/test_rules_and_reports.py      # 20 checks
@@ -600,9 +701,21 @@ These need nothing running (each uses a throwaway database):
 ```bash
 python backend/test_engine_unit.py            # 318 checks: the automation engine
 python backend/test_api_guards.py             # 149 checks
+python backend/test_name_or_enrollment.py     # 158 checks: names-only / enrollment-only sheets
+python backend/test_ocr_engine.py             # 275 checks: the offline OCR engine on the paper samples
+python backend/test_paper_scan.py             # 168 checks: the paper-sheet upload API with real OCR
 python mock-portal/test_mock_portal.py        # 89 checks
 python extension/test_extension_units.py      # 185 checks
 ```
+
+To score the paper-sheet reader against a running backend:
+
+```bash
+python docs/sample-data/paper/check_scan.py --base http://127.0.0.1:8000
+```
+
+It uploads the 7 sample sheets in `docs/sample-data/paper/` and must end with
+`RESULT: no wrong matches and nothing unsafe let through`.
 
 Every line should read `PASS`. The same suites run in CI
 (`.github/workflows/ci.yml`); the README lists all of them.
@@ -632,6 +745,12 @@ rapidfuzz
 playwright
 jinja2
 httpx
+rapidocr
+onnxruntime
+opencv-python-headless
+PyMuPDF
+Pillow
+numpy
 ```
 
 Do the same for `mock-portal/requirements.txt`:
@@ -703,6 +822,24 @@ app.
 That run belongs to the server engine; the extension cannot close it (the
 backend refuses). Cancel it from its run page in the web app instead.
 
+**Paper sheet: "Paper sheets cannot be read right now" (HTTP 503)**
+The OCR packages are missing on the server. Run
+`pip install -r backend/requirements.txt` and restart the backend. The models
+(about 32 MB) come inside the `rapidocr` package, so nothing is downloaded at
+run time.
+
+**Paper sheet: "The reader is busy with other sheets" (HTTP 429)**
+Sheets are read one at a time (Settings key `ocr_max_concurrent`, 1–4). At most
+8 uploads wait in line, each for up to 150 s. Try again in a minute.
+
+**Paper sheet: "No mark table could be found"**
+The header row or the table edges are out of the frame, or the photo is blurred
+or dark. Retake it flat, in good light, with the header row visible.
+
+**Paper sheet: reading is slower than the estimate**
+The first sheet after a restart also loads the models, and a busy CPU slows OCR
+a lot. The upload page keeps waiting (up to 5 minutes) and says so.
+
 **Old database, new columns**
 `app/migrations.py` adds missing columns on startup, so an older `marks.db`
 keeps working. To start clean, delete both `.db` files.
@@ -715,7 +852,7 @@ keeps working. To start clean, delete both `.db` files.
 
 | Code | Meaning |
 |---|---|
-| `ENROLLMENT_MISSING` | Enrollment number is blank |
+| `IDENTITY_MISSING` | Neither an enrollment number nor a name on the row |
 | `ENROLLMENT_FORMAT` | Not a valid enrollment format after normalisation |
 | `DUPLICATE_ROW` | Same enrollment number appears twice in the file |
 | `MARKS_MISSING` | Marks cell is blank and the student is not marked absent |
@@ -728,20 +865,29 @@ keeps working. To start clean, delete both `.db` files.
 
 | Code | Meaning |
 |---|---|
+| `ENROLLMENT_MISSING` | Enrollment number blank next to a name; the row is matched by name (only reported when the sheet has an enrollment column) |
 | `NAME_MISSING` | Name blank; matching relies on the enrollment number alone |
+| `DUPLICATE_NAME` | Two rows without an enrollment number carry the same name |
+| `READING_UNCERTAIN` | Read from a paper sheet with low certainty; always held for review (stored as `AI_UNCERTAIN` for older batches' sake) |
 | `NAME_TOO_SHORT` | Name too short to verify |
 | `MARKS_PRECISION` | Unusual fraction (not a whole or half number) |
 | `MATCH_FUZZY` | Matched at less than an exact enrollment match |
 | `MATCH_NAME_MISMATCH` | Enrollment matches but the name does not |
 | `MATCH_AMBIGUOUS` | More than one student could be meant |
 | `MATCH_DUPLICATE_STUDENT` | Two or more rows resolve to the same student |
+| `MATCH_NAME_UNCONFIRMED` | Name-only row: a likely student (initials, part of a name, a misspelling), to confirm |
+| `MATCH_NAME_AMBIGUOUS` | Name-only row: the name fits more than one student |
+| `MATCH_NAME_UNKNOWN` | Name-only row: nobody on the roster has a name like it |
 | `ANOMALY_OUTLIER` | 2.6+ standard deviations from the class mean |
 | `ANOMALY_UNIFORM` | 85%+ of the class carries the identical mark |
 | `ANOMALY_FULL_MARKS` | 40%+ of the class scored full marks |
 
 ### Matching tiers
 
-1. **Exact** — enrollment matches after normalisation
+1. **Exact** — enrollment matches after normalisation. For a row with no
+   enrollment number: **Name (exact)** (`NAME_EXACT`), the name is exactly one
+   roster student's name and nothing else is in doubt (see
+   [Name-only and enrollment-only sheets](#name-only-and-enrollment-only-sheets))
 2. **Confusable characters** — `O`/`0`, `I`/`1`, `L`/`1`, `S`/`5`, `B`/`8`, `Z`/`2`
 3. **Near enrollment** — small edit distance
 4. **Name similarity** — length-weighted token matching, tolerant of word order,

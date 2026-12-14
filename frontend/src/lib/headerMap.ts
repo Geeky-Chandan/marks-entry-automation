@@ -14,8 +14,32 @@ const HINTS: Record<CanonicalField, string[]> = {
   ],
   marks: [
     'marks', 'mark', 'score', 'obtained', 'marks obtained', 'marksobtained',
-    'internal', 'ia', 'ia1', 'ia2', 'total', 'result',
+    'internal', 'ia', 'ia1', 'ia2', 'total', 'result', 'grade points',
   ],
+}
+
+/**
+ * Headers that contain a hint but are never that column: "Remarks" contains
+ * "marks", and award lists often have a Remarks column before the marks.
+ * Mirrors NOT_THE_COLUMN in backend/app/services/parser.py.
+ */
+const NOT_THE_COLUMN: Partial<Record<CanonicalField, string[]>> = { marks: ['remark'] }
+
+/** A teacher may write only names, only enrollment numbers, or both. */
+export const IDENTITY_FIELDS: CanonicalField[] = ['enrollment', 'name']
+
+/**
+ * The fields still needed before a sheet can be uploaded: the marks column
+ * plus an enrollment column or a name column (both is fine). Same rule as
+ * columns_usable in backend/app/services/parser.py. Returns [] when usable.
+ */
+export function missingColumns(mapping: Partial<Record<CanonicalField, number>>): string[] {
+  const missing: string[] = []
+  if (mapping.marks === undefined) missing.push('marks')
+  if (IDENTITY_FIELDS.every((field) => mapping[field] === undefined)) {
+    missing.push('enrollment or name')
+  }
+  return missing
 }
 
 export const FIELD_LABELS: Record<CanonicalField, string> = {
@@ -69,8 +93,10 @@ export function guessColumnMap(headers: string[]): Partial<Record<CanonicalField
   CANONICAL_FIELDS.forEach((field) => {
     let bestIndex: number | null = null
     let bestRank = Number.MAX_SAFE_INTEGER
+    const excluded = NOT_THE_COLUMN[field] ?? []
     normalised.forEach((header, index) => {
       if (used.has(index) || !header) return
+      if (header.split(' ').some((word) => excluded.some((prefix) => word.startsWith(prefix)))) return
       HINTS[field].some((hint, rank) => {
         let score: number | null = null
         if (header === hint) score = rank

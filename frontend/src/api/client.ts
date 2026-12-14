@@ -26,6 +26,17 @@ api.interceptors.response.use(
   },
 )
 
+/** HTTP status of a failed request, or undefined when no response came back. */
+export function errorStatus(error: unknown): number | undefined {
+  return axios.isAxiosError(error) ? error.response?.status : undefined
+}
+
+/** The request gave up waiting (its `timeout` passed) before the server answered. */
+export function isTimeout(error: unknown): boolean {
+  return axios.isAxiosError(error) && !error.response
+    && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT')
+}
+
 /** Turn an axios failure into the message the API actually sent. */
 export function errorMessage(error: unknown, fallback = 'Something went wrong.'): string {
   if (axios.isAxiosError(error)) {

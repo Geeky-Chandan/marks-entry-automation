@@ -30,14 +30,16 @@ it", but there is no "after" figure to quote yet.
 | Crash recovery (backend process killed mid-run) | marked INTERRUPTED about 62 s after the kill; Resume: 0 wrong, 0 missing | section 7.8 |
 | Queue wait (single-batch runs) | median 19 ms, max 219 ms | section 4.5 |
 | Failures in the hardest added scenarios | 5 of 27 single-batch dry runs (0 of the brief's 14) | section 7.6 |
-| Automated checks | **1,170** PASS checks in total; 318 of them are engine unit checks | test suites (README, "Tests and CI") |
-| CI | 4-job GitHub Actions workflow: backend unit, frontend, extension, integration | `.github/workflows/ci.yml` |
+| Paper sheets read by offline OCR (7 sample sheets, 8 pages, 163 rows) | every row read; every written enrollment number exact; 0 marks on a wrong student; 12 rows held for a person's check (6 of them with no student bound) instead of being passed through | `docs/sample-data/paper/check_scan.py`, `backend/app/services/ocr/README.md` |
+| Automated checks | **1,872** PASS checks in total; 318 of them are engine unit checks | test suites (README, "Tests and CI") |
+| CI | 5-job GitHub Actions workflow: backend unit, paper sheets, frontend, extension, integration | `.github/workflows/ci.yml` |
 
-The 1,170 total is the sum of every suite's count from the last full pass:
+The 1,872 total is the sum of every suite's count from the last full pass:
 - engine unit 318, API guards 149, mock portal 89;
-- frontend unit 58, web UI 63;
+- names-or-enrollment 158, OCR engine 275, paper scan API 168;
+- frontend unit 101, web UI 120;
 - extension units 185, extension e2e 11, extension v2 27;
-- end to end 53, recovery and reports 29, extension API 17, rules and reports 20, automation API 143;
+- end to end 54, recovery and reports 29, extension API 17, rules and reports 20, automation API 143;
 - crash recovery 1 + 7.
 
 **Do not claim:**
@@ -71,9 +73,16 @@ Pick one or two. Each one stands on its own.
    service-worker shutdowns and browser restarts, an **exactly-once event
    outbox** uses client event ids plus a unique database index, and a Teach mode
    learns a new portal's locators in one pass.
-5. Wrote **1,170 automated checks** (318 engine unit checks against a
-   fault-injecting fixture portal) and a **4-job GitHub Actions pipeline**
-   covering the backend, web app and extension.
+5. Wrote **1,872 automated checks** (318 engine unit checks against a
+   fault-injecting fixture portal) and a **5-job GitHub Actions pipeline**
+   covering the backend, paper-sheet OCR, web app and extension.
+6. Added **offline paper-sheet reading** (free RapidOCR/PaddleOCR models on the
+   CPU, no paid API) with roster matching by enrollment number or by name. On 7
+   sample sheets (scans, a sideways phone photo, a PDF, two photos of one list),
+   all **163 rows** were read with every written enrollment number exact,
+   **0 marks landed on a wrong student**, and every doubtful row (initials, a
+   name fitting two students, an illegible or out-of-range mark) was held for a
+   person instead of guessed.
 
 ### STAR version (for a project section or a longer CV)
 

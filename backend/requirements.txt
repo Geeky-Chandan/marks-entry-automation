@@ -9,3 +9,14 @@ playwright
 jinja2
 httpx
 anthropic>=2.20
+# Paper mark sheets: the free offline OCR engine (app/services/ocr). The
+# PP-OCR models (about 32 MB) ship inside the rapidocr wheel, so nothing is
+# downloaded at run time and no key is needed.
+rapidocr>=3.10.1,<4
+onnxruntime
+# The OpenCV build rapidocr itself depends on. Do not add opencv-python as
+# well: both install the cv2 module and overwrite each other.
+opencv-python-headless
+PyMuPDF
+Pillow
+numpy

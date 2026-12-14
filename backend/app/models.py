@@ -119,9 +119,13 @@ class UploadBatch(Base):
     approved_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     approved_at = Column(DateTime, nullable=True)
     rejected_reason = Column(Text, nullable=False, default="")
-    # "sheet" for Excel/CSV uploads, "ai_scan" for photos/PDFs read by the AI.
+    # "sheet" for Excel/CSV uploads, "ocr_scan" for photos/PDFs of a paper
+    # sheet read by the offline OCR engine, "ai_scan" for ones read by Claude.
     source_type = Column(String(16), nullable=False, default="sheet")
     ai_insights = Column(Text, nullable=False, default="")
+    # Scans: JSON list of the stored, normalised page images (file names in
+    # UPLOAD_DIR, page order). BatchRow.source_page / source_box point into them.
+    source_pages = Column(Text, nullable=False, default="[]")
     created_at = Column(DateTime, default=_now, nullable=False)
     updated_at = Column(DateTime, default=_now, onupdate=_now, nullable=False)
 
@@ -143,8 +147,15 @@ class BatchRow(Base):
     raw_enrollment = Column(String(80), nullable=False, default="")
     raw_name = Column(String(200), nullable=False, default="")
     raw_marks = Column(String(80), nullable=False, default="")
-    # Set when the row was read by the AI from a scan and a value was uncertain.
+    # Set when the row was read from a paper sheet and a value was uncertain;
+    # the row is then held for review.
     source_note = Column(Text, nullable=False, default="")
+    # Rows read from a paper sheet by OCR: the page (1-based) of the upload, the
+    # row's box on that normalised page image (JSON [x0, y0, x1, y1], pixels)
+    # and the reader's confidence (0-1). Null for spreadsheet uploads.
+    source_page = Column(Integer, nullable=True)
+    source_box = Column(Text, nullable=True)
+    source_confidence = Column(Float, nullable=True)
 
     parsed_marks = Column(Float, nullable=True)
     is_absent = Column(Boolean, nullable=False, default=False)

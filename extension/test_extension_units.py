@@ -403,6 +403,7 @@ class FakeBackend:
                 self._send(*backend.route("POST", urlparse(self.path).path, body))
 
         self.server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        self.port = self.server.server_address[1]   # port 0: a free port the OS picks
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def stop(self):
@@ -1293,7 +1294,7 @@ def test_extension(p, builtin):
 
 
 TERMINAL = ("row.fill", "row.already_done", "row.fail")
-SECOND_BACKEND_PORT = int(os.getenv("MEV_TEST_BACKEND2_PORT", "8403"))
+SECOND_BACKEND_PORT = int(os.getenv("MEV_TEST_BACKEND2_PORT", "8403"))  # 0: any free port
 
 
 def hardening(ctx, driver, tab, backend, portal, ext_id, builtin, run_state, until_phase):
@@ -1581,7 +1582,7 @@ def hardening(ctx, driver, tab, backend, portal, ext_id, builtin, run_state, unt
     other.token = "second-token"
     other.start()
     try:
-        here, there = f"http://127.0.0.1:{BACKEND_PORT}", f"http://127.0.0.1:{SECOND_BACKEND_PORT}"
+        here, there = f"http://127.0.0.1:{BACKEND_PORT}", f"http://127.0.0.1:{other.port}"
         open_sheet()
         call("SAVE_SETTINGS", {"typingDelayMs": 40})
         call("FILL_TAB", {"batchId": 1})

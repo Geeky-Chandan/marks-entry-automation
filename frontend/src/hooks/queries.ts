@@ -35,6 +35,8 @@ export const keys = {
   profiles: ['profiles'] as const,
   activeProfile: ['profiles', 'active'] as const,
   profile: (id: number) => ['profiles', 'detail', id] as const,
+  scanStatus: ['scan-status'] as const,
+  snippet: (batchId: number, rowId: number) => ['snippet', batchId, rowId] as const,
 }
 
 /** Refresh everything that depends on one batch after a mutation. */
@@ -275,6 +277,33 @@ export function useAiStatus() {
   return useQuery({ queryKey: keys.aiStatus, queryFn: api.fetchAiStatus, staleTime: 60_000 })
 }
 
+/** Limits and pace of the paper-sheet reader; the upload page falls back to defaults without it. */
+export function useScanStatus() {
+  return useQuery({
+    queryKey: keys.scanStatus,
+    queryFn: api.fetchScanStatus,
+    staleTime: 300_000,
+    retry: false,
+  })
+}
+
+/**
+ * The picture of one row on the paper sheet, as a Blob. Fetched only while
+ * `enabled` (the row is on screen or opened). The crop never changes, so it
+ * is not fetched again while shown and stays cached two minutes after; each
+ * viewer makes, and revokes, its own object URL from it.
+ */
+export function useRowSnippet(batchId: number, rowId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.snippet(batchId, rowId),
+    queryFn: () => api.fetchRowSnippet(batchId, rowId),
+    enabled: enabled && batchId > 0 && rowId > 0,
+    staleTime: Infinity,
+    gcTime: 120_000,
+    retry: false,
+  })
+}
+
 /**
  * Mutation for master-data screens: refreshes every admin list, the exam
  * picker and the audit log, and reports success or the API's message.
@@ -310,6 +339,19 @@ export function useCreateBatch() {
       toast('success', `Uploaded ${batch.original_filename} with ${batch.row_count} rows.`)
     },
     onError: (error) => toast('error', errorMessage(error, 'Upload failed.')),
+  })
+}
+
+/** Read a paper sheet into a new batch. Errors are shown by the upload page, not toasted. */
+export function useScanSheet() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: api.scanSheet,
+    onSuccess: (result) => {
+      queryClient.setQueryData(keys.batch(result.batch.id), result.batch)
+      void queryClient.invalidateQueries({ queryKey: ['batches'] })
+      void queryClient.invalidateQueries({ queryKey: ['audit'] })
+    },
   })
 }
 

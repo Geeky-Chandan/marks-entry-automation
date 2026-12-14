@@ -25,7 +25,18 @@ Covers what the pure unit tests (node src/test/run-tests.mjs) cannot:
 - the live button follows the "Require dry run" setting;
 - an HOD's change to the active profile becomes an inactive copy, an admin's
   asks for confirmation, a test result does not outlive a spec change, and
-  AI-found locators missing from the spec are shown.
+  AI-found locators missing from the spec are shown;
+- paper sheets: the Spreadsheet | Paper sheet switch is always there, files
+  are listed in reading order (thumbnail or PDF icon, move, remove, refused
+  types explained), every file goes to POST /api/scan under `files` in that
+  order, elapsed time and the estimate show while the server reads, the
+  success toast and 400/409/422 messages, no AI wording on that path;
+- the picture of each row ("On the sheet") on the validation and matching
+  pages: fetched with the bearer token only when shown, open at once for
+  uncertain readings, enlarged without closing the row dialog, its object
+  URL revoked when closed; em dashes and roster values for names-only and
+  enrollment-only rows, "Name (exact)", and uncertain readings left out of
+  the bulk accept.
 
 Prints PASS/FAIL lines and exits non-zero on any failure.
 """
@@ -34,10 +45,12 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -54,6 +67,27 @@ FAILURES = []
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+def grey_png(width, height, shade=210):
+    """A plain grey PNG of the given size, written without an imaging library."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+    raw = b"".join(b"\x00" + bytes([shade]) * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+# A row cut out of a sheet: wide and short, as the snippet endpoint sends it.
+SNIPPET = grey_png(640, 40)
+# Enough of a PDF for the page counter behind the time estimate: two pages.
+PDF_TWO_PAGES = (b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                 b"2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n"
+                 b"3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n"
+                 b"4 0 obj << /Type /Page /Parent 2 0 R >> endobj\n"
+                 b"trailer << /Root 1 0 R >>\n%%EOF\n")
 
 
 def ok(label, cond, detail=""):
@@ -146,6 +180,86 @@ def profile(profile_id, active, **over):
     return data
 
 
+COURSE = dict(id=1, code="ARO373", name="Aircraft Structures", semester=7, department="AE",
+              credits=4, faculty_id=1, is_active=True)
+EXAM = dict(id=1, exam_type="Internal Assessment 1", max_marks=40, academic_year="2026-27",
+            portal_code="ARO373-IA1", is_locked=False, course=COURSE, student_count=25)
+ROSTER = [dict(id=i, enrollment_no=f"00{i}19051724", name=name, semester=7, section="A",
+               programme="B.Tech", batch_year="2022", email="", is_active=True)
+          for i, name in ((7, "Bhavya Jain"), (8, "Harshit Rana"), (9, "Kavya Rao"),
+                          (10, "Aman Kumar"))]
+SCAN_STATUS = dict(available=True, engine="ocr", max_files=10, max_file_mb=20,
+                   accepted=[".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".pdf"],
+                   seconds_per_page=6.5)
+UNCERTAIN_NOTE = "23 is struck out and 28 written beside it."
+UNCERTAIN_ISSUE = dict(code="AI_UNCERTAIN", severity="warning", field="marks",
+                       message=f"Read from a scanned sheet with low certainty: {UNCERTAIN_NOTE} "
+                               "Check against the paper copy.")
+
+
+def batch_row(row_id, number, **over):
+    data = dict(id=row_id, row_number=number, raw_enrollment="", raw_name="", raw_marks="",
+                parsed_marks=None, is_absent=False, validation_status="VALID", issues=[],
+                matched_student_id=None, matched_enrollment=None, matched_name=None,
+                match_method="NONE", match_score=0, name_score=0, candidates=[],
+                recommendation=None, source_note="", source_page=None, source_confidence=None,
+                has_snippet=False, ai_advice=None, final_status="PENDING",
+                portal_confirmed=False, portal_message="")
+    data.update(over)
+    return data
+
+
+def paper_rows():
+    """Rows of a sheet read from paper: a clear one, an uncertain names-only one, an
+    enrollment-only one already matched, and one whose picture was not kept."""
+    return [
+        batch_row(201, 1, raw_enrollment="00119051724", raw_name="Bhavya Jain", raw_marks="29",
+                  parsed_marks=29, has_snippet=True, source_page=1, source_confidence=0.97),
+        batch_row(202, 2, raw_name="Harshit R.", raw_marks="28", parsed_marks=28,
+                  validation_status="WARNING", issues=[UNCERTAIN_ISSUE],
+                  source_note=UNCERTAIN_NOTE, has_snippet=True, source_page=1,
+                  source_confidence=0.58),
+        batch_row(203, 3, raw_enrollment="00919051724", raw_marks="AB", is_absent=True,
+                  has_snippet=True, source_page=2, source_confidence=0.91,
+                  matched_student_id=9, matched_enrollment="00919051724", matched_name="Kavya Rao",
+                  match_method="EXACT", match_score=100, final_status="ABSENT"),
+        batch_row(204, 4, raw_enrollment="00619051724", raw_name="Rohan Mehta", raw_marks="31",
+                  parsed_marks=31, source_page=2),
+    ]
+
+
+def matched_paper_rows():
+    """A names-only sheet after matching: one exact name, one uncertain reading, one fuzzy name."""
+    candidate = dict(student_id=8, enrollment_no="00819051724", name="Harshit Rana", score=96,
+                     reason="name")
+    return [
+        batch_row(211, 1, raw_name="Bhavya Jain", raw_marks="29", parsed_marks=29,
+                  matched_student_id=7, matched_enrollment="00719051724", matched_name="Bhavya Jain",
+                  match_method="NAME_EXACT", match_score=100, name_score=100, final_status="READY",
+                  has_snippet=True, source_page=1),
+        batch_row(212, 2, raw_name="Harshit R.", raw_marks="28", parsed_marks=28,
+                  validation_status="WARNING", issues=[UNCERTAIN_ISSUE], source_note=UNCERTAIN_NOTE,
+                  matched_student_id=8, matched_enrollment="00819051724", matched_name="Harshit Rana",
+                  match_method="FUZZY_NAME", match_score=96, name_score=82, candidates=[candidate],
+                  final_status="REVIEW", has_snippet=True, source_page=1),
+        batch_row(213, 3, raw_name="Kr. Aman", raw_marks="33", parsed_marks=33,
+                  matched_student_id=10, matched_enrollment="01019051724", matched_name="Aman Kumar",
+                  match_method="FUZZY_NAME", match_score=94, name_score=90, final_status="REVIEW",
+                  has_snippet=True, source_page=1),
+        # A name that fits two students: no single suggestion, so the server
+        # answers 409 to "accept" - the page must not offer it.
+        batch_row(214, 4, raw_name="Harshit", raw_marks="30", parsed_marks=30,
+                  validation_status="WARNING", match_method="FUZZY_NAME", match_score=88, name_score=88,
+                  candidates=[candidate, dict(candidate, student_id=9, enrollment_no="00919051724",
+                                              name="Harshit Rawat", score=88)],
+                  recommendation=dict(headline="'Harshit' fits more than one student", action="manual",
+                                      student_id=None, confidence=0, name_confidence=88,
+                                      method="FUZZY_NAME", signals=[], cautions=[], alternatives=[],
+                                      advisory=""),
+                  final_status="REVIEW"),
+    ]
+
+
 # ------------------------------------------------------------- fake backend
 class FakeApi:
     def __init__(self, dist: Path):
@@ -165,11 +279,14 @@ class FakeApi:
         self.profiles = {1: profile(1, True, source="builtin")}
         self.metrics_calls = 0
         self.next_run_id = 7
+        self.rows = {}              # batch_id -> rows
+        self.scan_script = []       # one entry per POST /api/scan: (status, payload) or None to hold
+        self.pending_scans = []     # held POST /api/scan routes
 
     # -- helpers
-    def log(self, method, path, query, body):
+    def log(self, method, path, query, body, auth=None):
         with self.lock:
-            self.requests.append((method, path, query, body))
+            self.requests.append((method, path, query, body, auth))
 
     def calls(self, method, pattern):
         return [r for r in self.requests if r[0] == method and re.fullmatch(pattern, r[1])]
@@ -183,13 +300,16 @@ class FakeApi:
         if not url.path.startswith("/api/"):
             return self.static(route, url.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        # Raw bytes: a multipart upload carries binary files, which `post_data`
+        # would try to decode as UTF-8.
         body = None
-        if request.post_data:
+        raw = request.post_data_buffer
+        if raw:
             try:
-                body = json.loads(request.post_data)
-            except ValueError:
-                body = request.post_data
-        self.log(request.method, url.path, query, body)
+                body = json.loads(raw)
+            except ValueError:  # includes UnicodeDecodeError
+                body = raw
+        self.log(request.method, url.path, query, body, request.headers.get("authorization"))
         try:
             result = self.api(route, request.method, url.path, query, body)
         except Exception as exc:  # noqa: BLE001 - report, never hang the page
@@ -234,6 +354,32 @@ class FakeApi:
             wanted = set(filter(None, query.get("status", "").split(",")))
             items = [r for r in self.runs.values() if not wanted or r["status"] in wanted]
             return 200, {"items": items, "total": len(items)}
+        if method == "GET" and path == "/api/exams":
+            return 200, [EXAM]
+        if m(r"/api/exams/(\d+)/roster", path) and method == "GET":
+            return 200, ROSTER
+        # paper sheets (shared API contract: /api/scan, /api/scan/status, snippets)
+        if method == "GET" and path == "/api/scan/status":
+            return 200, SCAN_STATUS
+        if method == "POST" and path == "/api/scan":
+            step = self.scan_script.pop(0) if self.scan_script else (500, {"detail": "unscripted"})
+            if step is None:
+                self.pending_scans.append(route)
+                return None
+            return step
+        if (hit := m(r"/api/scan/batches/(\d+)/rows/(\d+)/snippet", path)) and method == "GET":
+            row = next((r for r in self.rows.get(int(hit[1]), []) if r["id"] == int(hit[2])), None)
+            if row and row["has_snippet"]:
+                return 200, SNIPPET
+            return 404, {"detail": "No picture of this row was kept."}
+        if (hit := m(r"/api/batches/(\d+)/(validate|match)", path)) and method == "POST":
+            current = self.batches[int(hit[1])]
+            current["status"] = "VALIDATED" if hit[2] == "validate" else "MATCHED"
+            return 200, current
+        if (hit := m(r"/api/batches/(\d+)/rows/(\d+)/resolve", path)) and method == "POST":
+            row = next(r for r in self.rows[int(hit[1])] if r["id"] == int(hit[2]))
+            row["final_status"] = "READY"
+            return 200, row
         if method == "GET" and path == "/api/batches":
             return 200, list(self.batches.values())
         if (hit := m(r"/api/batches/(\d+)", path)) and method == "GET":
@@ -252,8 +398,8 @@ class FakeApi:
             return 200, dict(batch=self.batches[int(hit[1])], ready=10, review=0, invalid=0,
                              skipped=0, absent=0, total=10, roster_total=10,
                              missing_from_file=[], blocking_issues=[], can_approve=True)
-        if m(r"/api/batches/(\d+)/rows", path):
-            return 200, []
+        if (hit := m(r"/api/batches/(\d+)/rows", path)):
+            return 200, self.rows.get(int(hit[1]), [])
         if (hit := m(r"/api/runs/(\d+)", path)) and method == "GET":
             return 200, self.runs[int(hit[1])]
         if (hit := m(r"/api/runs/(\d+)/events", path)):
@@ -584,6 +730,273 @@ def check_profiles(browser, api):
     context.close()
 
 
+# Records what the page itself does, where request interception cannot see it:
+# the FormData entries axios sends (field name, file name), and object URLs revoked.
+INSTRUMENT = """
+window.__forms = [];
+window.__revoked = [];
+const realSend = XMLHttpRequest.prototype.send;
+XMLHttpRequest.prototype.send = function (body) {
+  if (body instanceof FormData) {
+    window.__forms.push([...body.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : v.name]));
+  }
+  return realSend.call(this, body);
+};
+const realRevoke = URL.revokeObjectURL.bind(URL);
+URL.revokeObjectURL = (url) => { window.__revoked.push(url); realRevoke(url); };
+"""
+
+
+def scan_result(batch_data, uncertain, pages, **over):
+    data = dict(batch=batch_data, uncertain=uncertain, pages=pages, seconds=18.4, engine="ocr",
+                warnings=[], sheet_title="")
+    data.update(over)
+    return data
+
+
+def open_paper_mode(page):
+    page.goto(f"{APP}/#/upload")
+    switch = page.get_by_role("button", name=re.compile(r"^Paper sheet"))
+    switch.wait_for(timeout=8000)
+    switch.click()
+    return switch
+
+
+def check_paper_sheet_upload(browser, api):
+    api.batches = {20: batch(20, "UPLOADED", source_type="ocr_scan", row_count=4,
+                             original_filename="page1.png", exam_id=1, course_code="ARO373",
+                             exam_type="Internal Assessment 1", max_marks=40)}
+    api.rows = {20: paper_rows()}
+    context, page, errors = new_page(browser, api, "faculty")
+    context.add_init_script(INSTRUMENT)
+    page.goto(f"{APP}/#/upload")
+    switch = page.get_by_role("button", name=re.compile(r"^Paper sheet"))
+    ok("paper: the Spreadsheet | Paper sheet switch shows with AI off",
+       wait_for(page, lambda: switch.count() == 1 and page.get_by_role(
+           "button", name=re.compile(r"^Spreadsheet")).count() == 1))
+    ok("paper: the switch says the sheet is read on this server, offline",
+       "Photo, scan or PDF — read on this server, offline" in switch.inner_text(),
+       switch.inner_text())
+    switch.click()
+    main = page.locator("main")
+    ok("paper: no AI wording on the paper-sheet path",
+       wait_for(page, lambda: "Paper mark sheet" in main.inner_text())
+       and not re.search(r"\bAI\b", main.inner_text()), main.inner_text()[:300])
+
+    file_input = page.locator("input[type=file]")
+    file_input.set_input_files([
+        {"name": "page2.png", "mimeType": "image/png", "buffer": grey_png(60, 80)},
+        {"name": "page1.png", "mimeType": "image/png", "buffer": grey_png(60, 80, 180)},
+        {"name": "register.pdf", "mimeType": "application/pdf", "buffer": PDF_TWO_PAGES},
+    ])
+    items = page.locator("[data-testid=paper-file]")
+    order = lambda: [items.nth(i).inner_text().split("\n") for i in range(items.count())]  # noqa: E731
+    names = lambda: [next(p for p in parts if p.endswith((".png", ".pdf"))) for parts in order()]  # noqa: E731
+    ok("paper: files picked together are listed in name order",
+       wait_for(page, lambda: items.count() == 3 and names() == ["page1.png", "page2.png",
+                                                                  "register.pdf"]), str(order()))
+    ok("paper: images get a thumbnail, the PDF an icon and its page count",
+       wait_for(page, lambda: items.nth(0).locator("img[src^='blob:']").count() == 1
+                and items.nth(2).locator("img").count() == 0
+                and "PDF, 2 pages" in items.nth(2).inner_text()), items.nth(2).inner_text())
+    page.get_by_role("button", name="Move register.pdf up").click()
+    ok("paper: move up reorders the list",
+       wait_for(page, lambda: names() == ["page1.png", "register.pdf", "page2.png"]), str(names()))
+    ok("paper: the first file cannot move up, the last cannot move down",
+       page.get_by_role("button", name="Move page1.png up").is_disabled()
+       and page.get_by_role("button", name="Move page2.png down").is_disabled())
+    page.get_by_role("button", name="Remove page2.png").click()
+    ok("paper: remove takes a file out",
+       wait_for(page, lambda: names() == ["page1.png", "register.pdf"]), str(names()))
+    file_input.set_input_files([{"name": "notes.docx", "mimeType": "application/msword",
+                                 "buffer": b"not a picture"}])
+    refused = page.locator("text=Some files were not added")
+    ok("paper: a file type the reader cannot take is refused with a reason",
+       wait_for(page, lambda: refused.count() == 1)
+       and "notes.docx" in page.locator("main").inner_text() and items.count() == 2)
+
+    read = page.get_by_role("button", name="Read the sheet")
+    ok("paper: reading waits for an examination", read.is_disabled())
+    page.select_option("#exam", "1")
+    ok("paper: the estimate shows before reading (1 image + a 2-page PDF)",
+       wait_for(page, lambda: page.locator("text=3 pages · about 20 s to read").count() == 1))
+
+    api.scan_script = [None]  # hold the request so the waiting state can be checked
+    read.click()
+    progress = page.locator("[data-testid=scan-progress]")
+    ok("paper: reading shows the pages and the estimate",
+       wait_for(page, lambda: progress.count() == 1
+                and "Reading 3 pages on this server" in progress.inner_text()
+                and "about 20 s for 3 pages" in progress.inner_text()),
+       progress.inner_text() if progress.count() else "")
+    ok("paper: the elapsed time counts up while the server reads",
+       wait_for(page, lambda: re.search(r"\b[2-9] s so far", progress.inner_text()) is not None,
+                timeout_ms=6000), progress.inner_text() if progress.count() else "")
+    ok("paper: the list cannot change while reading",
+       page.get_by_role("button", name="Remove page1.png").is_disabled())
+    forms = page.evaluate("window.__forms")
+    ok("paper: every file goes under 'files', in the order shown, with the exam",
+       forms[-1:] == [[["files", "page1.png"], ["files", "register.pdf"], ["exam_id", "1"],
+                       ["notes", ""]]], json.dumps(forms))
+    posted = api.calls("POST", r"/api/scan")
+    raw = posted[0][3] if posted else b""
+    if isinstance(raw, bytes) and raw:  # Chromium hands the multipart body to the route
+        ok("paper: the multipart body carries both files in order",
+           0 <= raw.find(b'filename="page1.png"') < raw.find(b'filename="register.pdf"'))
+    ok("paper: the scan request carries the bearer token",
+       bool(posted) and posted[0][4] == "Bearer SESSION-TOKEN", str(posted[0][4] if posted else None))
+
+    route = api.pending_scans.pop()
+    route.fulfill(status=201, json=scan_result(
+        api.batches[20], uncertain=1, pages=3, sheet_title="ARO373 IA1",
+        warnings=["Page 2 was turned upright before reading."]))
+    ok("paper: success opens the validation page of the new batch",
+       wait_for(page, lambda: "/batch/20/validation" in page.url))
+    toast = page.locator("[role=status]", has_text="Read 4 rows from 3 pages")
+    ok("paper: the toast says rows, pages and what needs checking",
+       wait_for(page, lambda: toast.count() == 1)
+       and "Read 4 rows from 3 pages; 1 needs checking against the paper." in toast.inner_text(),
+       toast.inner_text() if toast.count() else "")
+    notice = page.locator("text=Read from the paper sheet “ARO373 IA1”")
+    ok("paper: the reader's warnings are shown on the validation page",
+       wait_for(page, lambda: notice.count() == 1
+                and page.locator("text=Page 2 was turned upright before reading.").count() == 1))
+    ok("paper: no page errors on upload", not errors, "; ".join(errors))
+    context.close()
+
+    # Refusals are shown as the server words them.
+    for status, title, detail in (
+            (422, "No rows could be read from the sheet",
+             "No student rows could be read from that document. The photo is blurred."),
+            (409, "This examination is locked", "This exam is locked for mark entry."),
+            (400, "These files could not be read", "page9.heic is not a supported file type.")):
+        context, page, errors = new_page(browser, api, "faculty")
+        open_paper_mode(page)
+        page.locator("input[type=file]").set_input_files(
+            [{"name": "page1.jpg", "mimeType": "image/jpeg", "buffer": grey_png(20, 20)}])
+        page.select_option("#exam", "1")
+        api.scan_script = [(status, {"detail": detail})]
+        page.get_by_role("button", name="Read the sheet").click()
+        banner = page.locator("main").get_by_text(title)
+        ok(f"paper: a {status} is shown plainly",
+           wait_for(page, lambda: banner.count() == 1 and page.get_by_text(detail).count() == 1)
+           and "/upload" in page.url)
+        ok(f"paper: no page errors on a {status}", not errors, "; ".join(errors))
+        context.close()
+
+
+def snippet_calls(api, batch_id, row_id):
+    return api.calls("GET", rf"/api/scan/batches/{batch_id}/rows/{row_id}/snippet")
+
+
+def check_validation_snippets(browser, api):
+    api.batches = {22: batch(22, "VALIDATED", source_type="ocr_scan", row_count=4, max_marks=40)}
+    api.rows = {22: paper_rows()}
+    context, page, errors = new_page(browser, api, "faculty")
+    context.add_init_script(INSTRUMENT)
+    page.goto(f"{APP}/#/batch/22/validation")
+    rows = page.locator("[data-testid=validation-row]")
+    ok("snippet: validation rows listed", wait_for(page, lambda: rows.count() == 4))
+    row = lambda text: rows.filter(has_text=text)  # noqa: E731
+    ok("snippet: a missing enrollment is an em dash",
+       row("Harshit R.").locator("[data-testid=row-enrollment]").inner_text().strip() == "—")
+    name_cell = row("00919051724").locator("[data-testid=row-name]").inner_text()
+    ok("snippet: a matched enrollment-only row shows the roster name",
+       "Kavya Rao" in name_cell and "roster" in name_cell, name_cell)
+
+    uncertain = page.get_by_role("button", name="Hide row 2 on the sheet")
+    ok("snippet: the uncertain reading opens with its picture", uncertain.count() == 1)
+    shown = page.locator("[data-testid=sheet-snippet]")
+    shown.first.scroll_into_view_if_needed()
+    ok("snippet: its picture loads as a blob once in view",
+       wait_for(page, lambda: shown.first.locator("img[src^='blob:']").count() == 1))
+    ok("snippet: fetched with the bearer token",
+       all(c[4] == "Bearer SESSION-TOKEN" for c in snippet_calls(api, 22, 202))
+       and len(snippet_calls(api, 22, 202)) == 1)
+    ok("snippet: other rows' pictures are not fetched until opened",
+       not snippet_calls(api, 22, 201) and not snippet_calls(api, 22, 203))
+    ok("snippet: no picture button for a row without a picture",
+       row("Rohan Mehta").get_by_role("button", name=re.compile("on the sheet")).count() == 0)
+    page.get_by_role("button", name="Show row 1 on the sheet").click()
+    ok("snippet: opening a row fetches its picture",
+       wait_for(page, lambda: len(snippet_calls(api, 22, 201)) == 1
+                and shown.count() == 2 and shown.nth(0).locator("img[src^='blob:']").count() == 1))
+
+    page.get_by_role("button", name="Uncertain reading (1)").click()
+    ok("snippet: the uncertain-reading filter keeps its count and rows",
+       wait_for(page, lambda: rows.count() == 1 and "Harshit R." in rows.first.inner_text()))
+    page.get_by_role("button", name="All records").click()
+    page.locator("input[aria-label='Search records']").fill("00919051724")
+    ok("snippet: search still finds rows", wait_for(page, lambda: rows.count() == 1))
+    page.locator("input[aria-label='Search records']").fill("")
+
+    row("Harshit R.").get_by_role("button", name="Fix").click()
+    dialog = page.get_by_role("dialog", name="Row 2 — Harshit R.")
+    region = dialog.get_by_role("region", name="On the sheet")
+    ok("snippet: the row dialog puts the picture next to the values read",
+       wait_for(page, lambda: region.locator("img[src^='blob:']").count() == 1)
+       and dialog.locator("label", has_text="Enrollment as read").count() == 1)
+    ok("snippet: an uncertain reading is called out in the dialog",
+       "The reading was uncertain." in region.inner_text() and UNCERTAIN_NOTE in region.inner_text()
+       and dialog.locator("text=Reading uncertain").count() == 1)
+    ok("snippet: the dialog reuses the fetched picture", len(snippet_calls(api, 22, 202)) == 1)
+    ok("snippet: no AI wording on the uncertain issue",
+       dialog.locator("text=READING_UNCERTAIN").count() == 1
+       and dialog.locator("text=AI_UNCERTAIN").count() == 0)
+    url = region.locator("img").get_attribute("src")
+    region.get_by_role("button", name="Enlarge row 2 as written on the sheet").click()
+    big = page.get_by_role("dialog", name="Row 2 on the sheet, page 1")
+    ok("snippet: click enlarges the picture", wait_for(page, lambda: big.count() == 1))
+    page.keyboard.press("Escape")
+    ok("snippet: Escape closes the enlarged picture, not the row dialog",
+       wait_for(page, lambda: big.count() == 0) and dialog.count() == 1)
+    page.keyboard.press("Escape")
+    ok("snippet: the row dialog closes", wait_for(page, lambda: dialog.count() == 0))
+    ok("snippet: the dialog's object URL is revoked when it closes",
+       wait_for(page, lambda: url in page.evaluate("window.__revoked")), url)
+    ok("snippet: no page errors on validation", not errors, "; ".join(errors))
+    context.close()
+
+
+def check_matching_snippets(browser, api):
+    api.batches = {21: batch(21, "MATCHED", source_type="ocr_scan", row_count=3, max_marks=40)}
+    api.rows = {21: matched_paper_rows()}
+    context, page, errors = new_page(browser, api, "faculty")
+    page.goto(f"{APP}/#/batch/21/matching")
+    rows = page.locator("[data-testid=match-row]")
+    ok("matching: review rows listed", wait_for(page, lambda: rows.count() == 3))
+    held = page.locator("[data-testid=uncertain-held]")
+    ok("matching: uncertain readings are called out",
+       held.count() == 1 and "1 of them was read from the paper with low certainty" in held.inner_text())
+    ok("matching: the uncertain row shows its picture, the other one waits",
+       page.get_by_role("button", name="Hide row 2 on the sheet").count() == 1
+       and page.get_by_role("button", name="Show row 3 on the sheet").count() == 1)
+    page.locator("[data-testid=sheet-snippet]").first.scroll_into_view_if_needed()
+    ok("matching: the picture of the uncertain row loads",
+       wait_for(page, lambda: page.locator("[data-testid=sheet-snippet] img[src^='blob:']").count() == 1))
+    page.get_by_role("button", name="Accept all above 92%").click()
+    ok("matching: bulk accept leaves the uncertain reading for a person",
+       wait_for(page, lambda: len(api.calls("POST", r"/api/batches/21/rows/213/resolve")) == 1)
+       and not api.calls("POST", r"/api/batches/21/rows/212/resolve"))
+    ambiguous = rows.filter(has_text="2 candidate(s)")
+    ok("matching: a name fitting two students offers Review but no Accept (no blind pick)",
+       ambiguous.count() == 1 and ambiguous.get_by_role("button", name="Review").count() == 1
+       and ambiguous.get_by_role("button", name="Accept").count() == 0
+       and not api.calls("POST", r"/api/batches/21/rows/214/resolve"))
+    page.get_by_role("button", name="Show", exact=True).click()
+    exact = rows.filter(has_text="Bhavya Jain")
+    ok("matching: NAME_EXACT reads 'Name (exact)'",
+       wait_for(page, lambda: exact.count() == 1
+                and exact.locator("[data-testid=match-method]").inner_text() == "Name (exact)"))
+    in_file = exact.locator("[data-testid=in-file]").inner_text().split("\n")
+    ok("matching: a names-only row shows a dash for the enrollment it lacks",
+       in_file[0].strip() == "—", str(in_file))
+    ok("matching: and the matched student's enrollment number",
+       "00719051724" in exact.locator("[data-testid=matched-student]").inner_text())
+    ok("matching: no page errors", not errors, "; ".join(errors))
+    context.close()
+
+
 def main():
     out = Path(tempfile.mkdtemp(prefix="web-ui-"))
     try:
@@ -594,7 +1007,9 @@ def main():
             try:
                 for check in (check_live_run, check_new_run_page_starts_clean,
                               check_artifact_downloads, check_dashboard_delete_rules,
-                              check_require_dry_run_setting, check_profiles):
+                              check_require_dry_run_setting, check_profiles,
+                              check_paper_sheet_upload, check_validation_snippets,
+                              check_matching_snippets):
                     try:
                         check(browser, api)
                     except Exception as exc:  # noqa: BLE001 - one broken check must not hide the rest

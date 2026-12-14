@@ -1,24 +1,45 @@
-import { ArrowRight, Camera, FileSpreadsheet, Info, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ArrowRight, Camera, FileSpreadsheet, Info, Loader2, ScanLine, Sparkles,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { errorMessage } from '../api/client'
-import { aiColumnMap, aiScanSheet } from '../api/endpoints'
+import { errorMessage, errorStatus, isTimeout } from '../api/client'
+import { aiColumnMap, SCAN_TIMEOUT_MS } from '../api/endpoints'
 
 import { AppShell } from '../components/layout/AppShell'
 import { WizardSteps } from '../components/layout/WizardSteps'
 import { ColumnMapper } from '../components/upload/ColumnMapper'
 import { Dropzone } from '../components/upload/Dropzone'
+import { PaperSheetPicker, usePdfPageCounts } from '../components/upload/PaperSheetPicker'
 import { PreviewTable } from '../components/upload/PreviewTable'
 import { Button } from '../components/ui/Button'
 import { Card, CardBody, CardHeader } from '../components/ui/Card'
-import { Banner } from '../components/ui/Feedback'
+import { Banner, ProgressBar } from '../components/ui/Feedback'
 import { Label, Select, Textarea } from '../components/ui/Field'
-import { useAiStatus, useCreateBatch, useExams } from '../hooks/queries'
+import { useAiStatus, useCreateBatch, useExams, useScanSheet, useScanStatus } from '../hooks/queries'
 import { cn } from '../lib/cn'
-import { CANONICAL_FIELDS, type CanonicalField } from '../lib/headerMap'
+import { CANONICAL_FIELDS, missingColumns, type CanonicalField } from '../lib/headerMap'
 import { parseWorkbook, type ParsedWorkbook } from '../lib/parseWorkbook'
+import {
+  SCAN_DEFAULTS, estimateScanSeconds, formatSeconds, scanEngineHint, scanErrorTitle,
+  scanNavigationState, scanPageTotal, scanProgress, scanSuccessMessage,
+} from '../lib/scan'
 import { useUiStore } from '../stores/uiStore'
+
+function describeScanError(caught: unknown): { title: string; message: string } {
+  if (isTimeout(caught)) {
+    return {
+      title: 'Reading took too long',
+      message: `The page stopped waiting after ${formatSeconds(SCAN_TIMEOUT_MS / 1000)}. Try `
+        + 'fewer pages at a time. If the server finished anyway, the batch is on the dashboard.',
+    }
+  }
+  return {
+    title: scanErrorTitle(errorStatus(caught)),
+    message: errorMessage(caught, 'The sheet could not be read.'),
+  }
+}
 
 export function UploadPage() {
   const navigate = useNavigate()
@@ -26,13 +47,16 @@ export function UploadPage() {
   const { data: exams } = useExams()
   const createBatch = useCreateBatch()
   const { data: ai } = useAiStatus()
+  const { data: scanStatus } = useScanStatus()
+  const scan = useScanSheet()
 
-  // "sheet": Excel/CSV parsed in the browser. "scan": a photo or PDF of a
-  // paper mark sheet, read on the server by the AI.
+  // "sheet": Excel/CSV parsed in the browser. "scan": photos, scans or PDFs
+  // of a paper mark sheet, read on the server.
   const [mode, setMode] = useState<'sheet' | 'scan'>('sheet')
-  const [scanFile, setScanFile] = useState<File | null>(null)
-  const [scanning, setScanning] = useState(false)
-  const [scanError, setScanError] = useState('')
+  const [scanFiles, setScanFiles] = useState<File[]>([])
+  const [scanError, setScanError] = useState<{ title: string; message: string } | null>(null)
+  const [readStartedAt, setReadStartedAt] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const [aiMapping, setAiMapping] = useState(false)
   const [aiNote, setAiNote] = useState('')
 
@@ -43,6 +67,18 @@ export function UploadPage() {
   const [notes, setNotes] = useState('')
   const [parseError, setParseError] = useState('')
   const [parsing, setParsing] = useState(false)
+
+  const scanLimits = scanStatus ?? SCAN_DEFAULTS
+  const pdfPages = usePdfPageCounts(scanFiles)
+  const scanPages = scanPageTotal(scanFiles, pdfPages)
+  const reading = scan.isPending
+
+  // While the server reads, tick once a second for the elapsed time.
+  useEffect(() => {
+    if (!reading) return undefined
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [reading])
 
   const loadFile = async (nextFile: File | null, sheetName?: string) => {
     setParseError('')
@@ -58,7 +94,7 @@ export function UploadPage() {
       setFile(nextFile)
       setParsed(result)
       setMapping(result.suggestedMap)
-      const missing = CANONICAL_FIELDS.filter((field) => result.suggestedMap[field] === undefined)
+      const missing = missingColumns(result.suggestedMap)
       if (missing.length > 0) {
         pushToast('info', `Map these columns before continuing: ${missing.join(', ')}.`)
       }
@@ -71,7 +107,7 @@ export function UploadPage() {
     }
   }
 
-  const missingFields = CANONICAL_FIELDS.filter((field) => mapping[field] === undefined)
+  const missingFields = missingColumns(mapping)
   const ready = Boolean(file && parsed && examId && missingFields.length === 0)
 
   const suggestWithAi = async () => {
@@ -97,23 +133,21 @@ export function UploadPage() {
     }
   }
 
-  const submitScan = async () => {
-    if (!scanFile || !examId) return
-    setScanning(true)
-    setScanError('')
-    try {
-      const result = await aiScanSheet({ file: scanFile, examId: Number(examId), notes })
-      pushToast(
-        result.uncertain > 0 ? 'info' : 'success',
-        `Read ${result.batch.row_count} rows from the scan` +
-          (result.uncertain > 0 ? `; ${result.uncertain} need checking against the paper.` : '.'),
-      )
-      navigate(`/batch/${result.batch.id}/validation`)
-    } catch (caught) {
-      setScanError(errorMessage(caught, 'The scan could not be read.'))
-    } finally {
-      setScanning(false)
-    }
+  const submitScan = () => {
+    if (scanFiles.length === 0 || !examId || reading) return
+    setScanError(null)
+    setReadStartedAt(Date.now())
+    setNow(Date.now())
+    scan.mutate(
+      { files: scanFiles, examId: Number(examId), notes },
+      {
+        onSuccess: (result) => {
+          pushToast(result.uncertain > 0 ? 'info' : 'success', scanSuccessMessage(result))
+          navigate(`/batch/${result.batch.id}/validation`, { state: scanNavigationState(result) })
+        },
+        onError: (caught) => setScanError(describeScanError(caught)),
+      },
+    )
   }
 
   const submit = () => {
@@ -130,59 +164,98 @@ export function UploadPage() {
     )
   }
 
+  const elapsed = reading ? Math.max(0, Math.floor((now - readStartedAt) / 1000)) : 0
+  const progress = scanProgress(elapsed, scanPages, scanLimits.seconds_per_page)
+  const onServer = scanLimits.engine !== 'claude'
+
   return (
-    <AppShell title="Upload marks" subtitle="Step 1 — read the sheet and confirm the columns">
+    <AppShell
+      title="Upload marks"
+      subtitle={mode === 'scan'
+        ? 'Step 1 — add the pages of the paper sheet'
+        : 'Step 1 — read the sheet and confirm the columns'}
+    >
       <WizardSteps current="upload" />
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-5">
-          {ai?.available ? (
-            <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-white p-1.5">
-              {([
-                ['sheet', FileSpreadsheet, 'Spreadsheet', 'Excel or CSV file'],
-                ['scan', Camera, 'Paper sheet', 'Photo or PDF, read by AI'],
-              ] as const).map(([key, Icon, label, hint]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setMode(key)}
-                  className={cn(
-                    'flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors',
-                    mode === key ? 'bg-seal-light text-ink' : 'text-ink-500 hover:bg-paper',
-                  )}
-                >
-                  <Icon className={cn('h-4 w-4 shrink-0', mode === key ? 'text-seal' : '')} />
-                  <span>
-                    <span className="block text-[13px] font-medium">{label}</span>
-                    <span className="block text-[11px]">{hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <div
+            role="group"
+            aria-label="What are you uploading?"
+            className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-white p-1.5"
+          >
+            {([
+              ['sheet', FileSpreadsheet, 'Spreadsheet', 'Excel or CSV file'],
+              ['scan', Camera, 'Paper sheet', scanEngineHint(scanLimits.engine)],
+            ] as const).map(([key, Icon, label, hint]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={mode === key}
+                disabled={reading}
+                onClick={() => setMode(key)}
+                className={cn(
+                  'flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed',
+                  mode === key ? 'bg-seal-light text-ink' : 'text-ink-500 hover:bg-paper',
+                )}
+              >
+                <Icon className={cn('h-4 w-4 shrink-0', mode === key ? 'text-seal' : '')} aria-hidden />
+                <span>
+                  <span className="block text-[13px] font-medium">{label}</span>
+                  <span className="block text-[11px]">{hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
 
           {mode === 'scan' ? (
             <Card>
               <CardHeader
-                title="Scanned or photographed mark sheet"
-                eyebrow="AI transcription"
-                description="The AI reads every row (enrollment, name, marks) from the image or PDF. The result goes through the same validation, roster matching and approval as a spreadsheet. Any value it is unsure of is flagged and held for your review."
+                title="Paper mark sheet"
+                eyebrow={onServer ? 'Read on this server, offline' : 'Read by the Claude service'}
+                description="Photos, scans or a PDF of a handwritten or printed list: enrollment numbers, names or both, with the marks. The pages are read in the order below and joined into one list, which then goes through the same validation, roster matching and approval as a spreadsheet. Anything the reader is unsure of is held for you to check against a picture of that row."
               />
               <CardBody className="space-y-4">
-                <Dropzone
-                  file={scanFile}
-                  disabled={scanning}
-                  accept=".jpg,.jpeg,.png,.webp,.pdf"
-                  title="Drop a photo or PDF of the sheet"
-                  hint="JPG, PNG, WEBP or PDF up to 20 MB. Photograph the sheet flat, in good light, with every row in frame."
-                  onSelect={setScanFile}
+                {scanStatus && !scanStatus.available ? (
+                  <Banner tone="warn" title="Paper sheets cannot be read right now">
+                    The reader on this server is not available. Upload a spreadsheet instead, or
+                    ask the exam cell to check the server.
+                  </Banner>
+                ) : null}
+                <PaperSheetPicker
+                  files={scanFiles}
+                  limits={scanLimits}
+                  pdfPages={pdfPages}
+                  disabled={reading}
+                  onChange={(next) => {
+                    setScanFiles(next)
+                    setScanError(null)
+                  }}
                 />
-                {scanError ? <Banner tone="bad" title="The scan could not be read">{scanError}</Banner> : null}
-                {scanning ? (
-                  <p className="flex items-center gap-2 text-[13px] text-ink-500">
-                    <Sparkles className="h-3.5 w-3.5 animate-pulse text-seal" />
-                    Reading the sheet. This usually takes 20–60 seconds…
-                  </p>
+                {scanError ? (
+                  <Banner tone="bad" title={scanError.title}>{scanError.message}</Banner>
+                ) : null}
+                {reading ? (
+                  <div
+                    data-testid="scan-progress"
+                    className="rounded-md border border-seal/25 bg-seal-light/60 px-4 py-3"
+                  >
+                    <p role="status" className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                      <Loader2 className="h-4 w-4 animate-spin text-seal" aria-hidden />
+                      Reading {scanPages} page{scanPages === 1 ? '' : 's'}
+                      {onServer ? ' on this server' : ''}…
+                    </p>
+                    <p className="mt-1 font-mono text-[12px] tabular-nums text-ink-500">
+                      {progress.text}
+                    </p>
+                    <div className="mt-2">
+                      <ProgressBar value={progress.percent} total={100} animated />
+                    </div>
+                    <p className="mt-2 text-[12px] leading-relaxed text-ink-500">
+                      Keep this page open. The rows open for validation as soon as the reading
+                      is done.
+                    </p>
+                  </div>
                 ) : null}
               </CardBody>
             </Card>
@@ -258,8 +331,9 @@ export function UploadPage() {
                   />
                   {missingFields.length > 0 ? (
                     <Banner tone="warn" className="mt-4" title="Some columns are not mapped">
-                      Choose a column for: {missingFields.join(', ')}. Without them the sheet
-                      cannot be matched to students.
+                      Choose a column for: {missingFields.join(', ')}. A sheet needs the marks
+                      plus an enrollment number column, a student name column, or both, so each
+                      mark can be matched to a student.
                     </Banner>
                   ) : null}
                 </CardBody>
@@ -288,6 +362,7 @@ export function UploadPage() {
                 <Select
                   id="exam"
                   value={examId}
+                  disabled={reading}
                   onChange={(event) => setExamId(event.target.value)}
                 >
                   <option value="">Select an examination…</option>
@@ -321,22 +396,33 @@ export function UploadPage() {
                 <Textarea
                   id="notes"
                   value={notes}
+                  disabled={reading}
                   placeholder="e.g. Re-upload after correcting two absentee entries"
                   onChange={(event) => setNotes(event.target.value)}
                 />
               </div>
 
               {mode === 'scan' ? (
-                <Button
-                  variant="primary"
-                  className="w-full"
-                  disabled={!scanFile || !examId}
-                  loading={scanning}
-                  icon={<Sparkles className="h-4 w-4" />}
-                  onClick={() => void submitScan()}
-                >
-                  Read sheet with AI
-                </Button>
+                <div className="space-y-2">
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    disabled={scanFiles.length === 0 || !examId || scanStatus?.available === false}
+                    loading={reading}
+                    icon={<ScanLine className="h-4 w-4" />}
+                    onClick={submitScan}
+                  >
+                    Read the sheet
+                  </Button>
+                  <p className="text-[12px] leading-relaxed text-ink-500">
+                    {scanFiles.length === 0
+                      ? 'Add the photos, scans or PDF of the sheet first.'
+                      : !examId
+                        ? 'Choose the examination the marks belong to.'
+                        : `${scanPages} page${scanPages === 1 ? '' : 's'} · about `
+                          + `${formatSeconds(estimateScanSeconds(scanPages, scanLimits.seconds_per_page))} to read`}
+                  </p>
+                </div>
               ) : (
                 <Button
                   variant="primary"
@@ -357,11 +443,19 @@ export function UploadPage() {
               <Info className="h-3 w-3" aria-hidden />
               What happens next
             </p>
-            <ol className="mt-3 space-y-2 text-[13px] leading-relaxed text-ink-500">
-              <li>1. Every row is checked for blanks, bad formats, duplicates and marks outside the permitted range.</li>
-              <li>2. Each row is matched to a student on this course roster.</li>
-              <li>3. You review, approve, dry-run, then submit.</li>
-            </ol>
+            {mode === 'scan' ? (
+              <ol className="mt-3 space-y-2 text-[13px] leading-relaxed text-ink-500">
+                <li>1. Every row is read from the pages: enrollment number, name and marks, whichever the sheet has.</li>
+                <li>2. Rows are checked and matched to the course roster, by enrollment number or by name.</li>
+                <li>3. Anything the reader was unsure of is held, with a picture of the row, for you to compare with the paper. Then you approve, dry-run and submit.</li>
+              </ol>
+            ) : (
+              <ol className="mt-3 space-y-2 text-[13px] leading-relaxed text-ink-500">
+                <li>1. Every row is checked for blanks, bad formats, duplicates and marks outside the permitted range.</li>
+                <li>2. Each row is matched to a student on this course roster.</li>
+                <li>3. You review, approve, dry-run, then submit.</li>
+              </ol>
+            )}
           </div>
         </div>
       </div>

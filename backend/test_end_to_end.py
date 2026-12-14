@@ -87,7 +87,9 @@ ok("file hash recorded", len(batch["file_hash"]) == 64)
 
 # --- validation
 counts = c.post(f"/api/batches/{BID}/validate", headers=H).json()["counts"]
-ok(f"validation found 6 errors (got {counts['errors']})", counts["errors"] == 6)
+# 5 errors: a blank enrollment cell next to a name is a warning now, and that
+# row is matched by name (a sheet may carry names, enrollment numbers or both).
+ok(f"validation found 5 errors (got {counts['errors']})", counts["errors"] == 5)
 ok(f"validation found anomalies (got {counts['anomalies']})", counts["anomalies"] >= 1)
 
 rows = c.get(f"/api/batches/{BID}/rows", headers=H).json()
@@ -118,6 +120,10 @@ ok("two rows resolving to one student are caught",
    any("MATCH_DUPLICATE_STUDENT" in [i["code"] for i in r_["issues"]] for r_ in rows))
 ok("whitespace/hyphen enrollment normalised", by_enr["030-19051724"]["final_status"] == "READY")
 ok("absent marker carried through", by_enr["01419051724"]["final_status"] == "ABSENT")
+paras = [r_ for r_ in rows if not r_["raw_enrollment"].strip() and r_["raw_name"] == "Paras Bhatia"]
+ok("a name without an enrollment number is matched by name",
+   len(paras) == 1 and paras[0]["match_method"] == "NAME_EXACT"
+   and paras[0]["final_status"] == "READY")
 
 # --- faculty corrections
 for enr, val in [("00419051724","18"),("00719051724","15"),("00919051724","12"),("01219051724","15")]:
@@ -132,7 +138,13 @@ ok("skipped rows survive re-validate + re-match", before["skipped"] == after["sk
 
 s = c.get(f"/api/batches/{BID}/summary", headers=H).json()
 ok("batch is approvable once resolved", s["can_approve"])
-ok("roster coverage gap reported", len(s["missing_from_file"]) >= 1)
+# Row 20 (Paras Bhatia) has no enrollment number. It used to be an error and was
+# skipped, leaving him "missing from the file"; it is matched by name now, so this
+# sheet covers the whole roster. test_name_or_enrollment.py checks the gap report
+# with a partial sheet.
+ok(f"every roster student is in the file, row 20 matched by name "
+   f"({len(s['missing_from_file'])} missing)",
+   s["roster_total"] == ROSTER and len(s["missing_from_file"]) == 0)
 
 # --- approval gate
 ok("wrong confirmation word rejected",

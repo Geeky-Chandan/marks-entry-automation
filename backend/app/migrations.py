@@ -56,6 +56,9 @@ ADDITIVE_COLUMNS = {
     "batch_rows": [
         ("recommendation", "TEXT", "{}"),
         ("source_note", "TEXT", ""),
+        ("source_page", "INTEGER", None),
+        ("source_box", "TEXT", None),
+        ("source_confidence", "FLOAT", None),
     ],
     "users": [
         ("is_active", "BOOLEAN", True),
@@ -79,6 +82,7 @@ ADDITIVE_COLUMNS = {
     "upload_batches": [
         ("source_type", "VARCHAR(16)", "sheet"),
         ("ai_insights", "TEXT", ""),
+        ("source_pages", "TEXT", "[]"),
     ],
 }
 

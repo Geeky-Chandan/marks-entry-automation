@@ -120,7 +120,14 @@ export interface BatchRow {
   name_score: number
   candidates: MatchCandidate[]
   recommendation: Recommendation | null
+  /** Why a value read from a paper sheet is uncertain ('' when it was read clearly). */
   source_note: string
+  /** Page (1-based) of the paper sheet the row was read from; null for spreadsheets. */
+  source_page: number | null
+  /** How sure the reader was of this row (0-1, or a percentage); null for spreadsheets. */
+  source_confidence: number | null
+  /** A picture of the row on the paper sheet can be fetched (scan snippet endpoint). */
+  has_snippet: boolean
   ai_advice: AiAdvice | null
   final_status: RowStatus
   portal_confirmed: boolean
@@ -170,9 +177,16 @@ export interface Batch {
   counts: BatchCounts
   latest_run_id: number | null
   dry_run_passed: boolean
-  source_type: 'sheet' | 'ai_scan'
+  source_type: BatchSourceType
   ai_insights: BatchInsights | null
 }
+
+/**
+ * Where a batch's rows came from: an Excel/CSV upload ("sheet"), photos or
+ * PDFs of a paper sheet read on the server ("ocr_scan"), or a scan read by
+ * the optional Claude service in older batches ("ai_scan").
+ */
+export type BatchSourceType = 'sheet' | 'ocr_scan' | 'ai_scan'
 
 export interface BatchSummary {
   batch: Batch
@@ -472,11 +486,34 @@ export interface AiColumnMap {
   notes: string
 }
 
-export interface AiScanResult {
+/* ------------------------------------------------------- paper sheets */
+/** "ocr": the offline reader on this server; "claude": the optional Claude service. */
+export type ScanEngine = 'ocr' | 'claude'
+
+/** POST /api/scan (and its alias POST /api/ai/scan): the batch made from the paper sheet. */
+export interface ScanResult {
   batch: Batch
+  /** Rows read with low certainty; they are held for review against the paper. */
   uncertain: number
   warnings: string[]
   sheet_title: string
+  /** Pages read across every file. */
+  pages: number
+  /** Time the server spent reading. */
+  seconds: number
+  engine: ScanEngine
+}
+
+/** GET /api/scan/status. */
+export interface ScanStatus {
+  available: boolean
+  engine: ScanEngine
+  max_files: number
+  max_file_mb: number
+  /** Accepted file extensions, lower case with the dot (".jpg"). */
+  accepted: string[]
+  /** Typical reading time of one page on this server. */
+  seconds_per_page: number
 }
 
 /* -------------------------------------------------------------- portal */

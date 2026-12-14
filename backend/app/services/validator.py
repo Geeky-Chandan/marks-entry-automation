@@ -1,14 +1,21 @@
-"""Validation rule engine: structural, field-level, cross-record and statistical."""
+"""Validation rule engine: structural, field-level, cross-record and statistical.
+
+A teacher may write only names, only enrollment numbers, or both. A row needs
+at least one of the two (IDENTITY_MISSING otherwise); a row with a name but no
+enrollment number is valid and is matched by name. A missing value is only
+reported when the sheet has that column at all, so a names-only sheet is not
+flooded with "enrollment missing" warnings.
+"""
 import json
 import re
 import statistics
-from typing import Dict, List
+from typing import Dict, List, Sequence, Tuple
 
 from sqlalchemy.orm import Session
 
 from ..constants import RowStatus, SEVERITY_ERROR, SEVERITY_WARNING, ValidationStatus
 from ..models import BatchRow, Exam, UploadBatch
-from .name_utils import normalize_enrollment
+from .name_utils import exact_name_keys, has_text, normalize_enrollment
 from .settings_store import get_bool_setting, get_float_setting, get_setting
 
 # Fallbacks only. The live values come from app_settings via load_rules(), so
@@ -61,6 +68,33 @@ def _issue(code: str, severity: str, message: str, field: str = "") -> Dict[str,
     return {"code": code, "severity": severity, "message": message, "field": field}
 
 
+def _column_present(mapping: Dict, field: str, values: Sequence[str]) -> bool:
+    """Whether the sheet has a column for `field` at all.
+
+    A spreadsheet's column map names the columns that were found. A scanned
+    sheet has no column map, so there a column counts as present when any row
+    has a value in it."""
+    index = mapping.get(field)
+    if isinstance(index, bool):
+        if index:
+            return True
+    elif isinstance(index, int) and index >= 0:
+        return True
+    return any(has_text(value) for value in values)
+
+
+def sheet_columns(batch: UploadBatch, rows: Sequence[BatchRow]) -> Tuple[bool, bool]:
+    """(has an enrollment column, has a name column) for this batch."""
+    try:
+        mapping = json.loads(batch.column_map or "{}")
+    except (TypeError, ValueError):
+        mapping = {}
+    if not isinstance(mapping, dict):
+        mapping = {}
+    return (_column_present(mapping, "enrollment", [r.raw_enrollment for r in rows]),
+            _column_present(mapping, "name", [r.raw_name for r in rows]))
+
+
 def parse_marks_cell(raw: str, rules: "Rules" = None):
     """Return (value, is_absent, parse_error)."""
     rules = rules or Rules()
@@ -88,8 +122,12 @@ def validate_batch(db: Session, batch: UploadBatch) -> Dict[str, int]:
     exam: Exam = batch.exam
     max_marks = float(exam.max_marks)
     rows: List[BatchRow] = sorted(batch.rows, key=lambda r: r.row_number)
+    has_enrollment_column, has_name_column = sheet_columns(batch, rows)
 
     seen_enrollment: Dict[str, int] = {}
+    # Rows without an enrollment number, by exact-name key: the first row
+    # that wrote each name.
+    seen_names: Dict[str, int] = {}
     numeric_values: List[float] = []
 
     for row in rows:
@@ -97,23 +135,37 @@ def validate_batch(db: Session, batch: UploadBatch) -> Dict[str, int]:
         enrollment = (row.raw_enrollment or "").strip()
         name = (row.raw_name or "").strip()
         normalized = normalize_enrollment(enrollment)
+        has_name = has_text(name)
 
-        if not enrollment:
-            issues.append(_issue("ENROLLMENT_MISSING", SEVERITY_ERROR,
-                                 "Enrollment number is blank.", "enrollment"))
-        elif not rules.enrollment_pattern.match(normalized):
-            issues.append(_issue("ENROLLMENT_FORMAT", SEVERITY_ERROR,
-                                 f"'{enrollment}' is not a valid enrollment number format.",
-                                 "enrollment"))
+        if not normalized and not has_name:
+            issues.append(_issue(
+                "IDENTITY_MISSING", SEVERITY_ERROR,
+                "Neither an enrollment number nor a name is written on this row, so it "
+                "cannot be matched to a student. Add one of them, or skip the row.",
+                "enrollment"))
+        else:
+            if not normalized:
+                # Matched by name instead. Only worth a word when the sheet has
+                # an enrollment column and this row left it empty.
+                if has_enrollment_column:
+                    issues.append(_issue(
+                        "ENROLLMENT_MISSING", SEVERITY_WARNING,
+                        f"No enrollment number is written on this row, so it will be "
+                        f"matched by the name '{name}' alone.", "enrollment"))
+            elif not rules.enrollment_pattern.match(normalized):
+                issues.append(_issue("ENROLLMENT_FORMAT", SEVERITY_ERROR,
+                                     f"'{enrollment}' is not a valid enrollment number "
+                                     "format.", "enrollment"))
 
-        if not name:
-            issues.append(_issue("NAME_MISSING", SEVERITY_WARNING,
-                                 "Student name is blank. Matching will rely on the "
-                                 "enrollment number alone.", "name"))
-        elif len(name) < rules.min_name_length:
-            issues.append(_issue("NAME_TOO_SHORT", SEVERITY_WARNING,
-                                 f"'{name}' is too short to verify against the roster.",
-                                 "name"))
+            if not has_name:
+                if has_name_column:
+                    issues.append(_issue("NAME_MISSING", SEVERITY_WARNING,
+                                         "Student name is blank. Matching will rely on the "
+                                         "enrollment number alone.", "name"))
+            elif len(name) < rules.min_name_length:
+                issues.append(_issue("NAME_TOO_SHORT", SEVERITY_WARNING,
+                                     f"'{name}' is too short to verify against the roster.",
+                                     "name"))
 
         if normalized:
             if normalized in seen_enrollment:
@@ -123,6 +175,19 @@ def validate_batch(db: Session, batch: UploadBatch) -> Dict[str, int]:
                     f"{seen_enrollment[normalized]}.", "enrollment"))
             else:
                 seen_enrollment[normalized] = row.row_number
+        elif has_name:
+            keys = exact_name_keys(name)
+            earlier = sorted(seen_names[key] for key in keys if key in seen_names)
+            if earlier:
+                issues.append(_issue(
+                    "DUPLICATE_NAME", SEVERITY_WARNING,
+                    f"The name '{name}' is also written on row {earlier[0]}, and neither "
+                    "row has an enrollment number. If it is the same student written "
+                    "twice, keep the correct row and skip the other; if they are two "
+                    "students with the same name, choose the right student for each row.",
+                    "name"))
+            for key in keys:
+                seen_names.setdefault(key, row.row_number)
 
         if (row.source_note or "").strip():
             issues.append(_issue("AI_UNCERTAIN", SEVERITY_WARNING,

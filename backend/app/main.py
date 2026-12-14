@@ -23,10 +23,11 @@ from .models import AutomationRun
 from .migrations import run_migrations
 from .routers import (
     admin, ai, audit, automation, auth, batches, exams, extension, portal, profiles,
-    settings,
+    scan, settings,
 )
 from .seed import seed
 from .services import institution
+from .services import scan as scan_service
 
 logging.basicConfig(
     level=logging.INFO,
@@ -122,40 +123,42 @@ class _BodySizeLimit:
     FastAPI reads and parses the whole body before a route can look at it,
     so the limit sits in front of the app: a declared Content-Length over the
     limit is refused at once (413), and a body streamed without one is cut
-    off as soon as it passes the limit.
+    off as soon as it passes the limit. Each entry is (path prefix, limit in
+    bytes) or (path prefix, limit, message).
     """
 
-    def __init__(self, app, limits: Sequence[Tuple[str, int]]):
+    def __init__(self, app, limits: Sequence[Tuple]):
         self.app = app
         self.limits = tuple(limits)
 
-    def _limit(self, path: str) -> Optional[int]:
-        for prefix, limit in self.limits:
+    def _limit(self, path: str) -> Optional[Tuple[int, str]]:
+        for prefix, limit, *message in self.limits:
             if path.startswith(prefix):
-                return limit
+                return limit, (message[0] if message else
+                               f"The request body is larger than {limit // 1024} KB.")
         return None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             return await self.app(scope, receive, send)
-        limit = self._limit(scope["path"])
-        if limit is None:
+        found = self._limit(scope["path"])
+        if found is None:
             return await self.app(scope, receive, send)
+        limit, message = found
         declared = dict(scope["headers"]).get(b"content-length", b"")
         if declared.isdigit() and int(declared) > limit:
-            response = envelope(413, f"The request body is larger than {limit // 1024} KB.")
+            response = envelope(413, message)
             return await response(scope, receive, send)
         received = 0
 
         async def limited_receive():
             nonlocal received
-            message = await receive()
-            if message["type"] == "http.request":
-                received += len(message.get("body", b""))
+            event = await receive()
+            if event["type"] == "http.request":
+                received += len(event.get("body", b""))
                 if received > limit:
-                    raise StarletteHTTPException(
-                        413, f"The request body is larger than {limit // 1024} KB.")
-            return message
+                    raise StarletteHTTPException(413, message)
+            return event
 
         return await self.app(scope, limited_receive, send)
 
@@ -169,12 +172,17 @@ app = FastAPI(
 )
 
 # Portal profiles (recorder uploads included) and extension event batches are
-# JSON stored as received. Sheet uploads are multipart and limited elsewhere.
+# JSON stored as received. Paper-sheet scans are capped at every file at its
+# limit (the route checks each file); spreadsheet uploads are limited elsewhere.
 # Added before CORS so its 413 still carries the CORS headers.
+_SCAN_TOO_LARGE = (f"The upload is too large: at most {scan_service.MAX_FILES} files of up to "
+                   f"{scan_service.MAX_FILE_MB} MB each can be read at once.")
 app.add_middleware(_BodySizeLimit, limits=[
     ("/api/extension/profiles", 512 * 1024),
     ("/api/portal/profiles", 512 * 1024),
     ("/api/extension/runs/", 4 * 1024 * 1024),
+    ("/api/scan", scan_service.MAX_UPLOAD_BYTES, _SCAN_TOO_LARGE),
+    ("/api/ai/scan", scan_service.MAX_UPLOAD_BYTES, _SCAN_TOO_LARGE),
 ])
 
 app.add_middleware(
@@ -200,6 +208,7 @@ app.include_router(audit.router)
 app.include_router(settings.router)
 app.include_router(admin.router)
 app.include_router(ai.router)
+app.include_router(scan.router)
 app.include_router(portal.router)
 app.include_router(profiles.router)
 

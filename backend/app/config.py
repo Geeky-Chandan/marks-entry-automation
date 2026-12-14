@@ -139,6 +139,15 @@ DEFAULT_SETTINGS = {
     "full_marks_share_percent": "40",
     "anomaly_min_sample": "5",
 
+    # --- paper mark sheets (POST /api/scan) ---
+    # "ocr": the free offline OCR engine (default, no key). "claude": the
+    # optional Claude reader, used only while it is available; otherwise the
+    # OCR engine reads the sheet and the upload says so.
+    "scan_engine": "ocr",
+    # Sheets the OCR engine reads at the same time (1-4). Reading is CPU
+    # heavy; further uploads wait for a free slot.
+    "ocr_max_concurrent": "1",
+
     # --- AI assistance ---
     "ai_enabled": "true" if AI_ENABLED_DEFAULT else "false",
     "ai_model": AI_MODEL,

@@ -2,6 +2,7 @@ import { AlertTriangle, XCircle } from 'lucide-react'
 
 import type { Issue } from '../../api/types'
 import { cn } from '../../lib/cn'
+import { issueCodeLabel } from '../../lib/rows'
 
 export function IssueList({ issues, compact = false }: { issues: Issue[]; compact?: boolean }) {
   if (issues.length === 0) {
@@ -26,7 +27,7 @@ export function IssueList({ issues, compact = false }: { issues: Issue[]; compac
           </span>
           <span className="min-w-0">
             <span className="font-mono text-[10px] uppercase tracking-wider opacity-70">
-              {issue.code}
+              {issueCodeLabel(issue.code)}
             </span>
             <span className="mt-0.5 block text-ink">{issue.message}</span>
           </span>

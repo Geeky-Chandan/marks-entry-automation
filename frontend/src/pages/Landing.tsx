@@ -119,7 +119,7 @@ const PIPELINE: Feature[] = [
   {
     icon: FileSpreadsheet,
     title: 'Reads the sheet as it is',
-    body: 'Letterheads above the header, columns called “En. No”, marks written as “AB”: handled, with AI for scanned paper sheets.',
+    body: 'Letterheads above the header, columns called “En. No”, marks written as “AB”: handled. Photos and scans of paper sheets are read on the server, offline.',
   },
   {
     icon: ClipboardCheck,

@@ -1,10 +1,11 @@
 import { api } from './client'
 import type {
-  AdminCourse, AdminExam, AdminOverview, AdminStudent, AiColumnMap, AiScanResult, AiStatus,
+  AdminCourse, AdminExam, AdminOverview, AdminStudent, AiColumnMap, AiStatus,
   AppSettings, AuditLog, AutomationEvent, AutomationOverview, AutomationRun, Batch,
   BatchInsights, BatchRow, Branding, BatchSummary, DemoAccount, Exam, PortalProfile,
   PortalTestResult, ProcessingReport, ProfileInput, ProfileTestResult, RosterImportResult,
-  RunFleetQuery, RunMetrics, RunMode, RunPage, StreamToken, Student, StudentPage, User,
+  RunFleetQuery, RunMetrics, RunMode, RunPage, ScanResult, ScanStatus, StreamToken, Student,
+  StudentPage, User,
 } from './types'
 
 /* ------------------------------------------------------------- branding */
@@ -537,15 +538,6 @@ export async function aiColumnMap(rows: string[][], examId?: number) {
   return data
 }
 
-export async function aiScanSheet(input: { file: File; examId: number; notes?: string }) {
-  const form = new FormData()
-  form.append('file', input.file)
-  form.append('exam_id', String(input.examId))
-  form.append('notes', input.notes ?? '')
-  const { data } = await api.post<AiScanResult>('/ai/scan', form, { timeout: 300_000 })
-  return data
-}
-
 export async function aiRowAdvice(batchId: number, rowId: number) {
   const { data } = await api.post<BatchRow>(
     `/ai/batches/${batchId}/rows/${rowId}/advice`, undefined, { timeout: 120_000 },
@@ -556,6 +548,40 @@ export async function aiRowAdvice(batchId: number, rowId: number) {
 export async function aiBatchInsights(batchId: number) {
   const { data } = await api.post<BatchInsights>(
     `/ai/batches/${batchId}/insights`, undefined, { timeout: 180_000 },
+  )
+  return data
+}
+
+/* --------------------------------------------------------- paper sheets */
+/** How long the page waits for a paper sheet to be read (the server's own limit). */
+export const SCAN_TIMEOUT_MS = 300_000
+
+export async function fetchScanStatus() {
+  const { data } = await api.get<ScanStatus>('/scan/status')
+  return data
+}
+
+/**
+ * Photos, scans or PDFs of one paper mark sheet, in page order, read on the
+ * server into a new batch. Every file goes under the repeated `files` field.
+ */
+export async function scanSheet(input: { files: File[]; examId: number; notes?: string }) {
+  const form = new FormData()
+  input.files.forEach((file) => form.append('files', file, file.name))
+  form.append('exam_id', String(input.examId))
+  form.append('notes', input.notes ?? '')
+  const { data } = await api.post<ScanResult>('/scan', form, { timeout: SCAN_TIMEOUT_MS })
+  return data
+}
+
+/**
+ * The row cut out of the flattened page it was read from (PNG). It shows a
+ * student's handwriting and marks, so like the run screenshots it needs the
+ * bearer token and comes back as a Blob for an object URL.
+ */
+export async function fetchRowSnippet(batchId: number, rowId: number) {
+  const { data } = await api.get<Blob>(
+    `/scan/batches/${batchId}/rows/${rowId}/snippet`, { responseType: 'blob' },
   )
   return data
 }

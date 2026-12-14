@@ -1,8 +1,12 @@
+import { AlertTriangle, ScanLine } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import type { BatchRow, Student } from '../../api/types'
+import { cn } from '../../lib/cn'
 import { formatMarks } from '../../lib/format'
+import { matchMethodLabel, MISSING, rowLabel } from '../../lib/rows'
+import { isUncertainReading, readingConfidencePercent } from '../../lib/scan'
 import { Button } from '../ui/Button'
 import { Input, Label, Select } from '../ui/Field'
 import { Modal } from '../ui/Modal'
@@ -11,6 +15,7 @@ import { AiAdvicePanel } from './AiAdvicePanel'
 import { IssueList } from './IssueList'
 import { MatchCandidates } from './MatchCandidates'
 import { RecommendationPanel } from './RecommendationPanel'
+import { SheetSnippet } from './SheetSnippet'
 
 interface RowDetailModalProps {
   row: BatchRow | null
@@ -47,13 +52,21 @@ export function RowDetailModal({
 
   if (!row) return null
 
+  // Read from a paper sheet (photo, scan or PDF) rather than a spreadsheet cell.
+  const fromPaper = Boolean(row.has_snippet) || (row.source_page ?? null) !== null
+  const uncertain = isUncertainReading(row)
+  const confidence = readingConfidencePercent(row.source_confidence)
+  const snippetBatch = Number(batchId)
+
   return (
     <Modal
       open={Boolean(row)}
       onClose={onClose}
       width="xl"
-      title={`Row ${row.row_number} — ${row.raw_name || 'unnamed record'}`}
-      description={`As it appears in the uploaded sheet, and what the system matched it to.`}
+      title={`Row ${row.row_number} — ${rowLabel(row)}`}
+      description={fromPaper
+        ? `As read from ${row.source_page ? `page ${row.source_page} of ` : ''}the paper sheet, and what the system matched it to.`
+        : 'As it appears in the uploaded sheet, and what the system matched it to.'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Close</Button>
@@ -92,37 +105,89 @@ export function RowDetailModal({
           <StatusPill status={row.validation_status} />
           {row.match_method !== 'NONE' ? (
             <span className="rounded border border-line bg-paper px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-ink-500">
-              {row.match_method.replace(/_/g, ' ')}
+              {matchMethodLabel(row.match_method)}
+            </span>
+          ) : null}
+          {uncertain && fromPaper ? (
+            <span className="inline-flex items-center gap-1 rounded border border-warn/30 bg-warn-bg px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-warn">
+              <AlertTriangle className="h-3 w-3" aria-hidden />
+              Reading uncertain
             </span>
           ) : null}
         </div>
 
+        {row.has_snippet && snippetBatch > 0 ? (
+          <section
+            aria-label="On the sheet"
+            className={cn(
+              'rounded-lg px-4 py-3',
+              uncertain ? 'border-2 border-warn/40 bg-warn-bg' : 'border border-line bg-paper',
+            )}
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <ScanLine className={cn('h-4 w-4', uncertain ? 'text-warn' : 'text-seal')} aria-hidden />
+                On the sheet
+              </h3>
+              <p className="font-mono text-[11px] text-ink-500">
+                {row.source_page ? `page ${row.source_page}` : ''}
+                {row.source_page && confidence !== null ? ' · ' : ''}
+                {confidence !== null ? `read with ${confidence.toFixed(0)}% confidence` : ''}
+              </p>
+            </div>
+            <SheetSnippet
+              batchId={snippetBatch}
+              rowId={row.id}
+              rowNumber={row.row_number}
+              page={row.source_page}
+              emphasis={uncertain}
+            />
+            {uncertain ? (
+              <p className="mt-2 flex gap-2 text-[13px] leading-relaxed text-ink">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden />
+                <span>
+                  <span className="font-semibold text-warn">The reading was uncertain.</span>{' '}
+                  {row.source_note ? `${row.source_note} ` : ''}
+                  Compare the values below with the picture, and correct them before accepting.
+                </span>
+              </p>
+            ) : (
+              <p className="mt-2 text-[12px] text-ink-500">
+                The values below were read from this picture. Click it to enlarge.
+              </p>
+            )}
+          </section>
+        ) : null}
+
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <Label htmlFor="row-enrollment">Enrollment in file</Label>
+            <Label htmlFor="row-enrollment">{fromPaper ? 'Enrollment as read' : 'Enrollment in file'}</Label>
             <Input
               id="row-enrollment"
               className="font-mono"
               value={enrollment}
+              placeholder={MISSING}
               disabled={!editable}
               onChange={(event) => setEnrollment(event.target.value)}
             />
           </div>
           <div>
-            <Label htmlFor="row-name">Name in file</Label>
+            <Label htmlFor="row-name">{fromPaper ? 'Name as read' : 'Name in file'}</Label>
             <Input
               id="row-name"
               value={name}
+              placeholder={MISSING}
               disabled={!editable}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
           <div>
-            <Label htmlFor="row-marks" hint={`max ${maxMarks}`}>Marks</Label>
+            <Label htmlFor="row-marks" hint={`max ${maxMarks}`}>{fromPaper ? 'Marks as read' : 'Marks'}</Label>
             <Input
               id="row-marks"
               className="font-mono"
               value={marks}
+              placeholder={MISSING}
               disabled={!editable}
               onChange={(event) => setMarks(event.target.value)}
             />
@@ -139,7 +204,8 @@ export function RowDetailModal({
               {' — '}
               {row.matched_name}
               <span className="ml-2 text-ink-500">
-                (name similarity {row.name_score.toFixed(0)}%)
+                via {matchMethodLabel(row.match_method)}
+                {row.raw_name ? ` · name similarity ${row.name_score.toFixed(0)}%` : ''}
               </span>
             </p>
           ) : (

@@ -1,8 +1,11 @@
 """AI-assisted endpoints. All of them are optional: the rule-based pipeline is
-complete without them, and each returns 503 with a reason when AI is off."""
+complete without them, and each returns 503 with a reason when AI is off.
+
+POST /api/ai/scan is the exception: it is now an alias of POST /api/scan
+(routers/scan.py), which reads paper sheets with the offline OCR engine and
+needs no AI at all."""
 import json
 import statistics
-import uuid
 from datetime import datetime
 from typing import List, Optional
 
@@ -10,15 +13,15 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..config import UPLOAD_DIR
 from ..constants import AuditAction, BatchStatus, RowStatus
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import BatchRow, Enrollment, Exam, Student, UploadBatch, User
+from ..schemas import ScanResultOut
 from ..services import ai as ai_service
 from ..services import audit as audit_service
-from ..services import parser, settings_store
-from ..services.serializers import batch_to_dict, count_rows, row_to_dict
+from ..services.serializers import count_rows, row_to_dict
+from . import scan as scan_router
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -66,7 +69,7 @@ def column_map(payload: ColumnMapRequest, db: Session = Depends(get_db),
 
 
 # --------------------------------------------------------------- scanning
-@router.post("/scan", status_code=201)
+@router.post("/scan", status_code=201, response_model=ScanResultOut)
 async def scan_sheet(
     file: UploadFile = File(...),
     exam_id: int = Form(...),
@@ -74,68 +77,13 @@ async def scan_sheet(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Read a photo or PDF of a mark sheet and create a batch from it.
+    """Older clients' paper-sheet upload: POST /api/scan with a single file.
 
-    The batch then goes through exactly the same validation, matching and
-    approval as an uploaded spreadsheet. Values the AI was unsure of are
-    flagged AI_UNCERTAIN and always held for human review.
+    Kept so existing clients keep working. It runs the very same code - the
+    free offline OCR engine by default, so no AI key is needed - and returns
+    the same payload. Values the reader was unsure of are held for review.
     """
-    exam = db.get(Exam, exam_id)
-    if exam is None:
-        raise HTTPException(404, "Exam not found.")
-    if exam.is_locked:
-        raise HTTPException(409, "This exam is locked for mark entry.")
-    content = await file.read()
-    if not content:
-        raise HTTPException(400, "The uploaded file is empty.")
-    filename = file.filename or "scan.jpg"
-    roster_hint = [{"enrollment_no": s.enrollment_no, "name": s.name}
-                   for s in _roster(db, exam.course_id)]
-    result = _guard(ai_service.extract_sheet, db, filename, content, _exam_label(exam),
-                    exam.max_marks, roster_hint)
-    rows = [r for r in result["rows"] if r["enrollment"] or r["name"] or r["marks"]]
-    if not rows:
-        raise HTTPException(422, "No student rows could be read from that document. "
-                                 + " ".join(result.get("warnings", [])))
-    max_rows = int(settings_store.get_float_setting(db, "max_rows_per_batch", 500))
-    if len(rows) > max_rows:
-        raise HTTPException(400, f"The document has {len(rows)} rows; the limit is {max_rows}.")
-
-    stored_name = f"{uuid.uuid4().hex}-{filename.replace('/', '_')}"
-    (UPLOAD_DIR / stored_name).write_bytes(content)
-    batch = UploadBatch(
-        exam_id=exam.id, uploaded_by=user.id, original_filename=filename,
-        stored_filename=stored_name, file_hash=parser.file_digest(content),
-        file_size=len(content), row_count=len(rows), status=BatchStatus.UPLOADED,
-        column_map=json.dumps({"source": "ai_scan"}), source_type="ai_scan",
-        notes=(notes + "\n" if notes else "") + "Read by AI from a scanned sheet"
-              + (f" titled '{result['sheet_title']}'" if result.get("sheet_title") else "") + ".",
-    )
-    db.add(batch)
-    db.flush()
-    uncertain = 0
-    for index, r in enumerate(rows, start=1):
-        note = ""
-        if r["legibility"] != "clear":
-            uncertain += 1
-            note = (r["note"] or f"value marked {r['legibility']}.").strip()
-            if not note.endswith("."):
-                note += "."
-        db.add(BatchRow(batch_id=batch.id, row_number=index,
-                        raw_enrollment=r["enrollment"].strip(), raw_name=r["name"].strip(),
-                        raw_marks=r["marks"].strip(), source_note=note,
-                        final_status=RowStatus.PENDING))
-    audit_service.record(
-        db, user, AuditAction.AI_SCAN, "batch", batch.id,
-        summary=f"AI read {len(rows)} rows ({uncertain} uncertain) from '{filename}' into "
-                f"batch #{batch.id} for {exam.course.code} {exam.exam_type}.",
-        after={"rows": len(rows), "uncertain": uncertain, "warnings": result.get("warnings", []),
-               "sha256": batch.file_hash, "model": ai_service.status(db)["model"]},
-    )
-    db.commit()
-    db.refresh(batch)
-    return {"batch": batch_to_dict(batch), "uncertain": uncertain,
-            "warnings": result.get("warnings", []), "sheet_title": result.get("sheet_title", "")}
+    return await scan_router.scan_upload(db, user, exam_id, [file], notes)
 
 
 # ------------------------------------------------------------ row advice

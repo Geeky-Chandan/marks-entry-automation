@@ -24,7 +24,8 @@ from ..schemas import (
 from ..services import audit as audit_service
 from ..services import ai as ai_service
 from ..services import parser, report as report_service, settings_store
-from ..services.matcher import match_batch, name_similarity
+from ..services.matcher import duplicate_binding_problems, match_batch, name_similarity
+from ..services.name_utils import normalize_enrollment
 from ..services.serializers import (
     batch_to_dict, blocking_issues, count_rows, row_to_dict, student_to_dict,
 )
@@ -130,31 +131,27 @@ async def create_batch(
     if len(records) > max_rows:
         raise HTTPException(400, f"This file has {len(records)} rows. "
                                  f"The current limit is {max_rows}.")
-    missing = [f for f in parser.CANONICAL_FIELDS if f not in resolved_map]
+    # A marks column plus an enrollment column, a name column, or both.
+    problem = parser.column_problem(resolved_map, headers)
     ai_note = ""
-    if missing and settings_store.get_bool_setting(db, "ai_auto_column_mapping", True):
+    if problem and settings_store.get_bool_setting(db, "ai_auto_column_mapping", True):
         # The keyword heuristics could not place a column. Ask the AI to read the
         # header row instead; the faculty still sees and confirms the result.
         try:
             raw_rows = parser.read_table(file.filename or "upload.xlsx", content, sheet_name)
             suggestion = ai_service.suggest_column_map(
                 db, raw_rows, f"{exam.course.code} {exam.exam_type}", exam.max_marks)
-            if all(f in suggestion["column_map"] for f in parser.CANONICAL_FIELDS):
+            if parser.columns_usable(suggestion["column_map"]):
                 records, resolved_map, headers = parser.extract_records(
                     file.filename or "upload.xlsx", content, suggestion["column_map"],
                     sheet_name, header_row=suggestion["header_row_index"])
-                missing = []
+                problem = parser.column_problem(resolved_map, headers)
                 ai_note = (f"Columns identified by AI ({suggestion['confidence']:.0f}% "
                            f"confidence). {suggestion['notes']}").strip()
         except (ai_service.AIUnavailable, ai_service.AIError, ValueError):
             pass
-    if missing:
-        raise HTTPException(
-            400,
-            "Could not identify these columns: " + ", ".join(missing)
-            + ". Map them on the upload screen and try again. "
-            + f"Detected headers: {', '.join(h for h in headers if h) or 'none'}.",
-        )
+    if problem:
+        raise HTTPException(400, problem)
 
     digest = parser.file_digest(content)
     stored_name = f"{uuid.uuid4().hex}-{(file.filename or 'upload').replace('/', '_')}"
@@ -339,7 +336,7 @@ def update_row(batch_id: int, row_id: int, payload: RowUpdate,
     audit_service.record(
         db, user, AuditAction.ROW_EDITED, "batch_row", row.id,
         summary=f"Edited row {row.row_number} of batch #{batch.id} "
-                f"({row.raw_enrollment or 'no enrollment'}).",
+                f"({row.raw_enrollment or row.raw_name or 'no enrollment or name'}).",
         before=before, after=row_to_dict(row),
     )
     db.commit()
@@ -362,8 +359,22 @@ def resolve_row(batch_id: int, row_id: int, payload: RowResolve,
 
     if action == "accept":
         candidates = json.loads(row.candidates or "[]")
-        student_id = row.matched_student_id or (candidates[0]["student_id"]
-                                                if candidates else None)
+        try:
+            recommendation = json.loads(row.recommendation or "{}")
+        except json.JSONDecodeError:
+            recommendation = {}
+        if not isinstance(recommendation, dict):
+            recommendation = {}
+        student_id = row.matched_student_id or recommendation.get("student_id")
+        if student_id is None and candidates and not normalize_enrollment(row.raw_enrollment):
+            # A row matched by name alone, with no single suggestion (a name that
+            # fits two students, none closely, or a record that is not valid
+            # yet): the first candidate would be a blind pick.
+            headline = recommendation.get("headline") or "No single student fits this row"
+            raise HTTPException(409, f"{headline}. There is no single suggestion to accept: "
+                                     "choose the student yourself, or skip the record.")
+        if student_id is None and candidates:
+            student_id = candidates[0]["student_id"]
         if student_id is None:
             raise HTTPException(400, "This row has no suggestion to accept.")
         _assign_student(db, row, student_id, issues)
@@ -433,7 +444,8 @@ def summary(batch_id: int, db: Session = Depends(get_db),
     )
     matched_ids = {r.matched_student_id for r in batch.rows if r.matched_student_id}
     missing = [s for s in roster if s.id not in matched_ids]
-    problems = blocking_issues(batch)
+    # Two records bound to one student would overwrite each other on the portal.
+    problems = blocking_issues(batch) + duplicate_binding_problems(batch)
     if missing:
         problems.append(
             f"{len(missing)} student(s) on the roster do not appear in this file."
@@ -462,6 +474,7 @@ def approve(batch_id: int, payload: ApproveRequest, db: Session = Depends(get_db
     if payload.confirmation.strip().upper() != "APPROVE":
         raise HTTPException(400, "Type APPROVE to confirm this batch.")
     problems = [p for p in blocking_issues(batch) if "do not appear" not in p]
+    problems += duplicate_binding_problems(batch)
     if problems:
         raise HTTPException(409, "Resolve every blocking issue first: " + " ".join(problems))
 

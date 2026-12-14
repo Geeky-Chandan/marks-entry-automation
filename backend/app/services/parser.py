@@ -8,11 +8,16 @@ import csv
 import hashlib
 import re
 import io
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from openpyxl import load_workbook
 
 CANONICAL_FIELDS = ("enrollment", "name", "marks")
+# A teacher may write only names, only enrollment numbers, or both: a sheet
+# needs the marks plus at least one way to tell who each mark belongs to.
+IDENTITY_FIELDS = ("enrollment", "name")
+REQUIRED_COLUMNS = ("A sheet needs a marks column plus at least one of an enrollment "
+                    "number column or a student name column (both is fine).")
 
 HEADER_HINTS = {
     "enrollment": [
@@ -31,6 +36,12 @@ HEADER_HINTS = {
 }
 
 
+# Headers that contain a hint but are never that column: "Remarks" contains
+# "marks", and award lists often have a Remarks column, sometimes before the
+# marks themselves.
+NOT_THE_COLUMN = {"marks": ("remark",)}
+
+
 def file_digest(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
@@ -46,6 +57,34 @@ def _norm_header(value) -> str:
     return " ".join(text.split())
 
 
+def _mapped(column_map: Dict, field: str) -> bool:
+    index = (column_map or {}).get(field)
+    return isinstance(index, int) and not isinstance(index, bool) and index >= 0
+
+
+def columns_usable(column_map: Dict) -> bool:
+    """A marks column plus an enrollment column, a name column, or both."""
+    return _mapped(column_map, "marks") and any(_mapped(column_map, f) for f in IDENTITY_FIELDS)
+
+
+def column_problem(column_map: Dict, headers: List[str]) -> Optional[str]:
+    """Why the mapped columns cannot be used, in words for the faculty; None when fine."""
+    if columns_usable(column_map):
+        return None
+    no_marks = not _mapped(column_map, "marks")
+    no_identity = not any(_mapped(column_map, f) for f in IDENTITY_FIELDS)
+    if no_marks and no_identity:
+        found = ("Could not identify a marks column, nor an enrollment number or student "
+                 "name column.")
+    elif no_marks:
+        found = "Could not identify a marks column."
+    else:
+        found = "Could not identify an enrollment number column or a student name column."
+    detected = ", ".join(str(h).strip() for h in headers if str(h or "").strip()) or "none"
+    return (f"{found} {REQUIRED_COLUMNS} Map the columns on the upload screen and try "
+            f"again. Detected headers: {detected}.")
+
+
 def guess_column_map(headers: List[str]) -> Dict[str, int]:
     """Best-effort mapping of sheet headers onto canonical fields."""
     mapping: Dict[str, int] = {}
@@ -54,8 +93,11 @@ def guess_column_map(headers: List[str]) -> Dict[str, int]:
 
     for field in CANONICAL_FIELDS:
         best_index, best_rank = None, 10_000
+        excluded = NOT_THE_COLUMN.get(field, ())
         for idx, header in enumerate(normalized):
             if idx in used or not header:
+                continue
+            if any(word.startswith(prefix) for word in header.split() for prefix in excluded):
                 continue
             for rank, hint in enumerate(HEADER_HINTS[field]):
                 if header == hint:
@@ -148,10 +190,15 @@ def extract_records(
     resolved = dict(column_map or {})
     resolved = {k: int(v) for k, v in resolved.items()
                 if k in CANONICAL_FIELDS and str(v).lstrip("-").isdigit() and int(v) >= 0}
-    if not all(field in resolved for field in CANONICAL_FIELDS):
-        guessed = guess_column_map(headers)
-        for field, index in guessed.items():
-            resolved.setdefault(field, index)
+    # A usable mapping from the upload screen is taken as it is: leaving the
+    # enrollment (or name) column out is a choice, e.g. a "Roll No." column
+    # that holds class serial numbers. Otherwise the gaps are guessed.
+    if not columns_usable(resolved):
+        taken = set(resolved.values())
+        for field, index in guess_column_map(headers).items():
+            if field not in resolved and index not in taken:
+                resolved[field] = index
+                taken.add(index)
 
     records: List[Dict[str, str]] = []
     for offset, row in enumerate(rows[header_index + 1:], start=1):

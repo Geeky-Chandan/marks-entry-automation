@@ -5,6 +5,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ..constants import BatchStatus, RowStatus, RunMode, RunStatus
 from ..models import AutomationEvent, AutomationRun, BatchRow, Student, UploadBatch, User
+from .scan import snippet_source
 
 # Events that close one record of a run (docs/PORTAL_PROFILE_SPEC.md section 4).
 # Their duration_ms is the per-row latency behind avg_row_ms / p95_row_ms.
@@ -96,6 +97,10 @@ def row_to_dict(row: BatchRow) -> Dict[str, Any]:
         "recommendation": _json_dict(row.recommendation) or None,
         "ai_advice": _json_dict(row.recommendation).get("ai_advice"),
         "source_note": row.source_note or "",
+        # Paper sheets read by OCR (null / false for spreadsheet uploads).
+        "source_page": row.source_page,
+        "source_confidence": row.source_confidence,
+        "has_snippet": snippet_source(row) is not None,
         "final_status": row.final_status,
         "portal_confirmed": row.portal_confirmed,
         "portal_message": row.portal_message,

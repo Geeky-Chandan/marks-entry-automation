@@ -24,6 +24,7 @@ Version 1.3 · GGSIPU EDC · Smart India Hackathon 2026
 15. [Testing](#15-testing)
 16. [Known limitations](#16-known-limitations)
 17. [Codebase statistics](#17-codebase-statistics)
+18. [Paper mark sheets: the offline OCR reader](#18-paper-mark-sheets-the-offline-ocr-reader)
 
 ---
 
@@ -157,9 +158,10 @@ sih-marks-entry/
 │   │   ├── errors.py          global exception handlers
 │   │   ├── seed.py            demo data loader
 │   │   ├── routers/           auth · exams · batches · automation · profiles · portal
-│   │   │                      extension · admin · ai · audit · settings
+│   │   │                      extension · admin · ai · audit · settings · scan
 │   │   ├── services/          parser · validator · matcher · name_utils
 │   │   │                      audit · report · serializers · settings_store
+│   │   │                      scan (paper-sheet upload) · ocr/ (offline OCR engine)
 │   │   └── automation/        queue · runner · portal_driver · locators · resilience
 │   │                          profiles · diagnostics · errors · selectors (v1 overrides)
 │   ├── artifacts/             uploaded files, run screenshots, reports
@@ -201,7 +203,8 @@ sih-marks-entry/
     ├── CUSTOMISATION.md       rebranding guide
     ├── demo-script.md         rehearsed presentation
     ├── DEPLOYMENT.md          tunnel and server deployment
-    └── sample-data/           10 demo files + generator
+    └── sample-data/           10 demo files + generator; paper/ = 7 paper-sheet
+                               samples, expected.json and check_scan.py
 ```
 
 ---
@@ -298,17 +301,22 @@ Eleven tables.
 
 ### Working data
 
-**`upload_batches`** — 16 columns. One uploaded file through its whole life.
+**`upload_batches`** — 19 columns. One uploaded file through its whole life.
 
-Notable: `file_hash` (SHA-256 of the original), `status` (the state machine),
-`column_map` (JSON of resolved columns), `approved_by` / `approved_at`.
+Notable: `file_hash` (SHA-256 of the original; for a paper sheet, over every
+original in upload order), `status` (the state machine), `column_map` (JSON of
+resolved columns), `approved_by` / `approved_at`, `source_type` (`sheet`,
+`ocr_scan` for a paper sheet read by the offline OCR engine, `ai_scan` for the
+optional Claude reader) and `source_pages` (JSON list of the stored, flattened
+page images of a paper sheet, in page order; `"[]"` otherwise).
 
-**`batch_rows`** — 23 columns. The heart of the system. One row of the sheet,
+**`batch_rows`** — 27 columns. The heart of the system. One row of the sheet,
 carried from raw text to portal confirmation.
 
 | Group | Columns |
 |---|---|
 | Raw input | `raw_enrollment`, `raw_name`, `raw_marks` |
+| Paper source | `source_note` (why the reading needs checking, or empty), `source_page` (1-based page), `source_box` (JSON `[x0, y0, x1, y1]` in that page image's pixels), `source_confidence` (0–1) |
 | Parsed | `parsed_marks`, `is_absent` |
 | Validation | `validation_status`, `issues` (JSON array) |
 | Matching | `matched_student_id`, `match_method`, `match_score`, `name_score`, `candidates` (JSON), `recommendation` (JSON) |
@@ -402,6 +410,17 @@ GET    /api/batches/{id}/validation-report.csv  one row per issue
 GET    /api/batches/{id}/unmatched-report.csv   only records needing a decision
 ```
 
+### Paper mark sheets
+
+```
+POST   /api/scan                                multipart: files (1-10, repeated field) + exam_id + notes
+GET    /api/scan/status                         engine, limits, typical seconds per page
+GET    /api/scan/batches/{id}/rows/{rowId}/snippet   PNG of the row cut from its page
+POST   /api/ai/scan                             older alias: one `file` field, same code path
+```
+
+Details in [section 18](#18-paper-mark-sheets-the-offline-ocr-reader).
+
 ### Automation
 
 ```
@@ -491,7 +510,7 @@ The batch cannot be approved while any remain.
 
 | Code | Trigger |
 |---|---|
-| `ENROLLMENT_MISSING` | Enrollment cell blank |
+| `IDENTITY_MISSING` | Neither an enrollment number nor a name on the row (a cell holding only a dash counts as blank) |
 | `ENROLLMENT_FORMAT` | Fails `^[A-Z0-9]{6,20}$` after normalisation |
 | `DUPLICATE_ROW` | Same normalised enrollment appears twice in the file |
 | `MARKS_MISSING` | Marks blank and not marked absent |
@@ -506,7 +525,10 @@ Allowed, but surfaced.
 
 | Code | Trigger |
 |---|---|
-| `NAME_MISSING` | Name blank; matching falls back to the enrollment number |
+| `ENROLLMENT_MISSING` | Enrollment blank next to a name; the row is matched by name. Reported only when the sheet has an enrollment column (for a paper sheet: when any row has a value in it) |
+| `NAME_MISSING` | Name blank; matching falls back to the enrollment number. Same "column present" rule |
+| `DUPLICATE_NAME` | The later of two rows with no enrollment number and the same name (short forms count as the same name) |
+| `AI_UNCERTAIN` | The row has a `source_note`: it was read from a paper sheet with low certainty. The web app shows it as `READING_UNCERTAIN`; the matcher always holds the row for review |
 | `NAME_TOO_SHORT` | Under 3 characters |
 | `MARKS_PRECISION` | Fraction is not `.0` or `.5` |
 
@@ -625,6 +647,33 @@ can be perfectly correct and still belong to a different student.
 only. One enrollment typed correctly and another typed with a confusable
 character both resolve to the same student — submitting both would silently
 overwrite a mark.
+
+### 9.4a Rows without an enrollment number (`NAME_EXACT`)
+
+A sheet needs a marks column plus an enrollment column, a name column, or
+both (`parser.columns_usable`). Rows that have an enrollment number keep tiers
+1–5 and are matched first, so a name-only row can never take a student whose
+number is written elsewhere on the sheet. Rows without one are matched by name:
+
+| Outcome | When | Status |
+|---|---|---|
+| `NAME_EXACT`, confidence 100 | The written name is exactly one roster student's name (`name_utils.exact_name_keys`: case, spacing, dots, hyphens, word order and titles ignored; *Kr*/*Kr.* = Kumar/Kumari; *Md*/*Mohd* = the Mohammad family), no other roster student has that name or a longer name containing it, no other row already took the student, the name is not too short or written twice, and the row was read clearly | `READY` |
+| `MATCH_NAME_UNCONFIRMED` | A likely student: initials (`R. Khanna` → Rishabh Khanna), part of a longer name (`Vaibhav` when Vaibhav Singh is enrolled; confidence 80), a misspelling | `REVIEW` |
+| `MATCH_NAME_AMBIGUOUS` | The name fits two or more students (`Harshit R.` → Rana and Rawat); no single suggestion | `REVIEW` |
+| `MATCH_NAME_UNKNOWN` / `MATCH_NOT_FOUND` | Nobody on the roster has a similar name / no candidate at all (error) | `REVIEW` / `INVALID` |
+
+A name-only guess never shows a confidence above 90 (`NAME_GUESS_CEILING`), so
+**Accept all above 92%** cannot sweep it up; the real similarity stays in
+`name_score`. `POST .../resolve` with `accept` on a row that has no bound
+student, no single suggestion and no enrollment number returns **409** rather
+than binding the first candidate, and the web app hides its Accept button
+(`lib/rows.ts canQuickAccept`). After matching, every set of rows bound to the
+same student is held (absent rows included), and the summary and approve both
+block while two rows to be submitted share a student.
+
+The automation always submits `row.student.enrollment_no` of the bound
+student, so a row matched by name enters the right enrollment number on the
+portal.
 
 ### 9.5 Confidence thresholds
 
@@ -1015,10 +1064,10 @@ demo; each would be a genuine finding in a production review.
 
 ## 15. Testing
 
-**1,170 automated checks in the last full pass, all passing.** Every suite
+**1,872 automated checks in the last full pass, all passing.** Every suite
 prints one `PASS`/`FAIL` line per check. `.github/workflows/ci.yml` runs them
-all on `ubuntu-latest` in four jobs: backend-unit, frontend, extension and
-integration.
+all on `ubuntu-latest` in five jobs: backend-unit, paper-sheets, frontend,
+extension and integration.
 
 **Nothing running** (throwaway databases, fixture servers):
 
@@ -1026,29 +1075,36 @@ integration.
 |---|---|---|
 | `backend/test_engine_unit.py` | 318 | Retry and recovery budgets, circuit breaker, locator resolution, escaping and healing, AI-heal fences, pagination, accepted saves, re-login, validation rejections, checkpoints, queue claims and crash recovery. Uses a fixture portal on 127.0.0.1:8202 with scripted faults |
 | `backend/test_api_guards.py` | 149 | Run lifecycle rules, concurrent starts, `SHEET_BUSY`, stream tokens, trace/video access, secret masking, delete rules |
+| `backend/test_name_or_enrollment.py` | 158 | Names-only and enrollment-only sheets: column rule, `IDENTITY_MISSING` / `DUPLICATE_NAME`, `NAME_EXACT` and every hold case, the 409 on a blind accept, approval blocked on a shared student; "perfect reading" of paper samples 02, 03 and 07 |
+| `backend/test_ocr_engine.py` | 275 | The offline OCR engine: field and layout rules on synthetic input, rotation, PDF input, error messages, and row-by-row accuracy on the 7 paper samples plus a WhatsApp-compressed copy |
+| `backend/test_paper_scan.py` | 168 | `POST /api/scan`, status and snippet endpoints in-process with real OCR: limits, page order of a two-photo sheet, stored pages, snippets, the `/api/ai/scan` alias, migration of an old database |
 | `mock-portal/test_mock_portal.py` | 89 | The chaos portal itself |
-| `frontend/src/test/run-tests.mjs` | 58 | Web app logic in Node |
-| `frontend/src/test/test_web_ui.py` | 63 | Run, dashboard, verification and profile pages in Chromium against a fake API |
-| `extension/test_extension_units.py` | 185 | Locators, recorder, outbox, run controller, submit guard; in-test servers on 8401-8403 |
+| `frontend/src/test/run-tests.mjs` | 101 | Web app logic in Node, including the paper-sheet helpers and the column rule |
+| `frontend/src/test/test_web_ui.py` | 120 | Run, dashboard, verification, profile, paper upload, row-snippet and matching pages in Chromium against a fake API |
+| `extension/test_extension_units.py` | 185 | Locators, recorder, outbox, run controller, submit guard; in-test servers on 8401-8403 (each configurable; `MEV_TEST_BACKEND2_PORT=0` picks any free port) |
 
 **Against a running stack** (backend on 8000, mock portal on 9000, fresh
 databases; run in this order, they share state deliberately):
 
 | Suite | Checks | Covers |
 |---|---|---|
-| `backend/test_end_to_end.py` | 53 | Auth, parsing, every validation rule, every matching tier, state guards, approval gate, dry run, live run, report, audit, settings |
+| `backend/test_end_to_end.py` | 54 | Auth, parsing, every validation rule, every matching tier, state guards, approval gate, dry run, live run, report, audit, settings |
 | `backend/test_recovery_and_reports.py` | 29 | Artifact security, error envelope, validation report CSV, recommendations, checkpoint, resume, retry |
 | `backend/test_extension_api.py` | 17 | Extension contract, approval guards, event recording, Playwright/extension separation |
 | `backend/test_rules_and_reports.py` | 20 | Unmatched-record report, and every configurable validation rule flipped and measured |
 | `extension/test_extension_e2e.py` | 11 | Real Chromium: service worker, popup, sign-in, tab detection, portal fill, no-submit guarantee, reference capture |
 | `backend/test_automation_api.py` | 143 | Profiles, queue, priorities, scheduling, SSE stream, telemetry, reconciliation, extension v2 endpoints |
-| `extension/test_extension_v2.py` | 27 | Pagination, dynamic ids, session expiry, offline outbox, Teach mode |
+| `extension/test_extension_v2.py` | 27 | Pagination, dynamic ids, session expiry, offline outbox, Teach mode. Waits follow the run's progress, not a fixed clock, so a slow machine does not fail it |
 | `test_automation_api.py --interrupt-prepare` / `--interrupt-check` | 1 + 7 | A run with a dead worker is marked `INTERRUPTED` by the sweep and resumes |
 
 Also part of CI: `npx tsc --noEmit` (0 errors), `npx vite build`, `node
 --check` on the 19 extension scripts, and `extension/scripts/package.py`
 (manifest 2.1.0). The integration job fails if either server log has a
 traceback, an ERROR line or an HTTP 500.
+
+Paper sheets end to end: `python docs/sample-data/paper/check_scan.py --base
+http://127.0.0.1:8000` uploads the 7 samples to a running backend and scores
+them against `expected.json` (section 18).
 
 The benchmark (`backend/bench_automation.py`) is separate: it starts its own
 stack and is described in [BENCHMARKS.md](BENCHMARKS.md).
@@ -1089,6 +1145,7 @@ Stated honestly, because evaluators ask.
 | **Benchmark predates the recovery fixes** | BENCHMARKS.md was measured before the separate recovery budget, accepted-save handling and re-login counting, and has not been re-run |
 | **SQLite** | One file, no connection pooling under load. Right for a demo, wrong for a campus-wide rollout. The cross-channel one-run-per-sheet check relies on SQLite's write lock and is not fully race-safe on PostgreSQL |
 | **Whole file in memory** | Upload reads the file fully rather than streaming; capped at 500 rows |
+| **Paper sheets** | OCR is CPU-bound: 5–8 s per page on an idle laptop, several times that under load. Only single-table sheets with one marks column have been tested. Cursive or faint handwriting comes back flagged for a person rather than read |
 | **Extension is Chrome-only** | MV3. Firefox needs a manifest variant. A busy sheet (`SHEET_BUSY`) is shown as a plain error, without a link to the blocking run |
 
 ---
@@ -1111,3 +1168,89 @@ Stated honestly, because evaluators ask.
 **API:** 39 endpoints across 7 routers plus 2 app-level routes.
 **Components:** 20 React components, 11 pages.
 **Tests:** 126 checks across 5 suites.
+
+---
+
+## 18. Paper mark sheets: the offline OCR reader
+
+Faculty often have the marks only on paper. A photo, scan or PDF of the sheet
+can be uploaded instead of a spreadsheet. A free OCR engine reads it **on the
+server, offline** (no API key, no network). The batch it creates then goes
+through exactly the same validation, matching and human approval as a
+spreadsheet.
+
+### 18.1 API
+
+| Endpoint | Contract |
+|---|---|
+| `POST /api/scan` | multipart: `files` (1–10, repeated field, in page order), `exam_id`, `notes` (optional). **201** → `{batch, uncertain, warnings[], sheet_title, pages, seconds, engine: "ocr" \| "claude"}`. `batch` has the same shape as the other batch endpoints |
+| `GET /api/scan/status` | `{available, engine, max_files: 10, max_file_mb: 20, accepted: [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".pdf"], seconds_per_page}`; `seconds_per_page` is a running average of real reads |
+| `GET /api/scan/batches/{id}/rows/{rowId}/snippet` | `image/png`: the row cut from its stored, flattened page, about 12 px of padding, at most 1,000 px wide, `Cache-Control: private`. Any signed-in user. **404** when the row has no stored box or its page is gone |
+| `POST /api/ai/scan` | Older alias: one `file` field, same code path |
+
+Errors: **400** with the reader's message written for the teacher
+(unsupported, empty, over 20 MB, more than 10 files or pages, no mark table),
+**404** unknown exam, **409** locked exam (checked again after reading),
+**422** no rows read, **429** the reading queue is full (at most 8 waiting,
+150 s each), **503** OCR packages missing, **413** request over 201 MB. The web
+app waits up to 5 minutes.
+
+Every row in every batch response carries `source_page` (1-based, or null),
+`source_confidence` (0–1, or null) and `has_snippet`. OCR batches have
+`source_type = "ocr_scan"`, store their page images in
+`upload_batches.source_pages`, hash every original in order into `file_hash`,
+and are audited as `AI_SHEET_SCANNED` ("Offline OCR read N rows ...").
+
+**Engine choice.** The setting `scan_engine` is `ocr` (default) or `claude`.
+The optional Claude reader is used only when an administrator selects it
+**and** credentials are configured, and only for a single photo or PDF.
+Otherwise, or if a Claude call fails, OCR reads the sheet and a warning says
+why. No key is ever required. `ocr_max_concurrent` (1–4, default 1) sizes the
+process-wide reading gate. The router reads the sheet in a worker thread
+without holding a database connection.
+
+### 18.2 The OCR pipeline in brief
+
+`backend/app/services/ocr/` (details in its
+[README](../backend/app/services/ocr/README.md)):
+
+1. **loading**: file type from the magic bytes, EXIF rotation applied, PDF
+   rasterised at about 200 dpi (PyMuPDF).
+2. **normalise**: the sheet is found and warped flat, resized to 2,200 px,
+   turned upright and deskewed (OpenCV). Ruled lines are erased.
+3. **recognizer**: RapidOCR, which runs the PaddleOCR PP-OCRv6 detection and
+   recognition models on onnxruntime, CPU only.
+4. **layout**: the header line fixes the columns, rows are anchored on the most
+   reliable column, and boxes attach to the nearest (slope-corrected) row
+   line.
+5. **fields**: each cell is cleaned without guessing. A value is `clear` only at
+   confidence ≥ 0.80 and unambiguous. Otherwise it is `uncertain`, or
+   `illegible` with an empty value.
+6. **api**: each marks cell is read again on its own, and a disagreement is
+   flagged. Pages are joined in order, and rows repeated where photos overlap
+   are kept once.
+
+A row that is not `clear` gets a `source_note`. The validator turns that into
+the warning `AI_UNCERTAIN` (shown as `READING_UNCERTAIN`), and the matcher
+always holds the row for review. Rows read from paper then follow the name or
+enrollment matching rules of 9.4a.
+
+### 18.3 Accuracy on the sample sheets
+
+`docs/sample-data/paper/check_scan.py` on a fresh stack, through the real
+upload, validation and matching:
+
+| Sample | Rows | Marks | Enrollment exact | Right student |
+|---|---|---|---|---|
+| 01 scan, enrollment + name + marks | 25/25 | 25/25 | 25/25 | 25/25 |
+| 02 scan, names only | 20/20 | 20/20 | – | 18/20, 2 held for review |
+| 03 sideways phone photo, enrollment only | 30/30 | 30/30 | 30/30 | 30/30 |
+| 04 one list in two photos, one batch | 40/40 | 40/40 | 40/40 | 40/40 |
+| 05 messy photo | 13/13 | 13/13 | 13/13 | 9/13: the other 4 (illegible, over max, blank, duplicate) are held unbound; the corrected 28 is on the right student but held |
+| 06 printed register PDF | 20/20 | 20/20 | 20/20 | 20/20 |
+| 07 phone screenshot, names only | 15/15 | 15/15 | – | 15/15 |
+
+0 wrong students and nothing unsafe let through. Reading took 23–35 s per page
+in that run on a 12-thread laptop under load (214 s for 8 pages), and 5–8 s
+per page when the machine was idle.
+

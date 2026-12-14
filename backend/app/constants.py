@@ -38,10 +38,16 @@ class RowStatus:
 
 class MatchMethod:
     EXACT = "EXACT"
+    # No enrollment number on the row: the written name is exactly one roster
+    # student's name (services/name_utils.py says what "exactly" allows).
+    NAME_EXACT = "NAME_EXACT"
     FUZZY_ENROLLMENT = "FUZZY_ENROLLMENT"
     FUZZY_NAME = "FUZZY_NAME"
     MANUAL = "MANUAL"
     NONE = "NONE"
+
+    # Matches accepted without a person, when nothing else on the row is in doubt.
+    AUTOMATIC = (EXACT, NAME_EXACT)
 
 
 class RunMode:

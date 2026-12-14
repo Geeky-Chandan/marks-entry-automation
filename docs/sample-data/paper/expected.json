@@ -1,0 +1,1334 @@
+{
+  "course": "ARO373",
+  "exam": "Internal Assessment 1",
+  "max_marks": 40,
+  "files": {
+    "01_enrollment_name_marks_scan.jpg": {
+      "tests": "Clean flatbed scan with enrollment number, name and marks.",
+      "columns": [
+        "enrollment",
+        "name",
+        "marks"
+      ],
+      "rows": [
+        {
+          "sno": 1,
+          "enrollment": "00119051724",
+          "name": "Bhavya Jain",
+          "written": "29",
+          "expected_marks": 29
+        },
+        {
+          "sno": 2,
+          "enrollment": "00219051724",
+          "name": "Kaushal Kumar",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "sno": 3,
+          "enrollment": "00319051724",
+          "name": "Utpal",
+          "written": "17",
+          "expected_marks": 17
+        },
+        {
+          "sno": 4,
+          "enrollment": "00419051724",
+          "name": "Jayant Banati",
+          "written": "34",
+          "expected_marks": 34
+        },
+        {
+          "sno": 5,
+          "enrollment": "00519051724",
+          "name": "Himanshu Kumar",
+          "written": "29",
+          "expected_marks": 29
+        },
+        {
+          "sno": 6,
+          "enrollment": "00719051724",
+          "name": "Deepesh Saharan",
+          "written": "31",
+          "expected_marks": 31
+        },
+        {
+          "sno": 7,
+          "enrollment": "00819051724",
+          "name": "Shrey Methi",
+          "written": "20",
+          "expected_marks": 20
+        },
+        {
+          "sno": 8,
+          "enrollment": "00919051724",
+          "name": "Harshit Rana",
+          "written": "14",
+          "expected_marks": 14
+        },
+        {
+          "sno": 9,
+          "enrollment": "01119051724",
+          "name": "Navneet Patidar",
+          "written": "17",
+          "expected_marks": 17
+        },
+        {
+          "sno": 10,
+          "enrollment": "01219051724",
+          "name": "Ayush Giri",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "sno": 11,
+          "enrollment": "01319051724",
+          "name": "Ashish Mishra",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "sno": 12,
+          "enrollment": "01419051724",
+          "name": "Divya Tewari",
+          "written": "10",
+          "expected_marks": 10
+        },
+        {
+          "sno": 13,
+          "enrollment": "01519051724",
+          "name": "Aayush Sethia",
+          "written": "22",
+          "expected_marks": 22
+        },
+        {
+          "sno": 14,
+          "enrollment": "01619051724",
+          "name": "Aditi Mishra",
+          "written": "19",
+          "expected_marks": 19
+        },
+        {
+          "sno": 15,
+          "enrollment": "01719051724",
+          "name": "Vaibhav Singh",
+          "written": "33",
+          "expected_marks": 33
+        },
+        {
+          "sno": 16,
+          "enrollment": "01819051724",
+          "name": "Paras Bhatia",
+          "written": "32",
+          "expected_marks": 32
+        },
+        {
+          "sno": 17,
+          "enrollment": "01919051724",
+          "name": "Arun Singh Negi",
+          "written": "23",
+          "expected_marks": 23
+        },
+        {
+          "sno": 18,
+          "enrollment": "02019051724",
+          "name": "Nishant",
+          "written": "16",
+          "expected_marks": 16
+        },
+        {
+          "sno": 19,
+          "enrollment": "02219051724",
+          "name": "Gautam Kumar",
+          "written": "36",
+          "expected_marks": 36
+        },
+        {
+          "sno": 20,
+          "enrollment": "02419051724",
+          "name": "Anuj Shukla",
+          "written": "17",
+          "expected_marks": 17
+        },
+        {
+          "sno": 21,
+          "enrollment": "02519051724",
+          "name": "Aarush Goyal",
+          "written": "23",
+          "expected_marks": 23
+        },
+        {
+          "sno": 22,
+          "enrollment": "02619051724",
+          "name": "Prakhyat Pandey",
+          "written": "40",
+          "expected_marks": 40
+        },
+        {
+          "sno": 23,
+          "enrollment": "02819051724",
+          "name": "Ananya Jain",
+          "written": "34",
+          "expected_marks": 34
+        },
+        {
+          "sno": 24,
+          "enrollment": "02919051724",
+          "name": "Ojaswini Fauzdar",
+          "written": "25",
+          "expected_marks": 25
+        },
+        {
+          "sno": 25,
+          "enrollment": "03019051724",
+          "name": "Ashu Jain",
+          "written": "23",
+          "expected_marks": 23
+        }
+      ],
+      "size_bytes": 931119
+    },
+    "02_names_only_scan.jpg": {
+      "tests": "No enrollment column: students must be matched by name (short forms such as 'Kr.' for Kumar).",
+      "columns": [
+        "name",
+        "marks"
+      ],
+      "rows": [
+        {
+          "sno": 1,
+          "enrollment": "03119051724",
+          "name": "Rishabh Khanna",
+          "written_name": "R. Khanna",
+          "case": "initial_and_surname",
+          "written": "18",
+          "expected_marks": 18,
+          "expected_outcome": "matched by name, or offered as the top suggestion"
+        },
+        {
+          "sno": 2,
+          "enrollment": "03219051724",
+          "name": "Mahi Shukla",
+          "written_name": "Mahi Shukla",
+          "case": "full_name",
+          "written": "36",
+          "expected_marks": 36,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 3,
+          "enrollment": "03519051724",
+          "name": "Shourya Kumar",
+          "written_name": "Shourya Kumar",
+          "case": "full_name",
+          "written": "24",
+          "expected_marks": 24,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 4,
+          "enrollment": "03619051724",
+          "name": "Vaibhavi Shukla",
+          "written_name": "Vaibhavi Shukla",
+          "case": "full_name",
+          "written": "34",
+          "expected_marks": 34,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 5,
+          "enrollment": "03719051724",
+          "name": "Harshit Rawat",
+          "written_name": "Harshit R.",
+          "case": "ambiguous_name",
+          "written": "28",
+          "expected_marks": 28,
+          "expected_outcome": "held for review: more than one student fits, never auto-matched"
+        },
+        {
+          "sno": 6,
+          "enrollment": "03819051724",
+          "name": "Rudra Sharma",
+          "written_name": "Rudra Sharma",
+          "case": "full_name",
+          "written": "17",
+          "expected_marks": 17,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 7,
+          "enrollment": "03919051724",
+          "name": "Aditya Jha",
+          "written_name": "Aditya Jha",
+          "case": "full_name",
+          "written": "32",
+          "expected_marks": 32,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 8,
+          "enrollment": "04019051724",
+          "name": "Vanshika",
+          "written_name": "Vanshika",
+          "case": "full_name",
+          "written": "14",
+          "expected_marks": 14,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 9,
+          "enrollment": "04119051724",
+          "name": "Yash Aggarwal",
+          "written_name": "Yash Aggarwal",
+          "case": "full_name",
+          "written": "37",
+          "expected_marks": 37,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 10,
+          "enrollment": "04219051724",
+          "name": "Rahul Kumar",
+          "written_name": "Rahul Kr.",
+          "case": "short_form",
+          "written": "24",
+          "expected_marks": 24,
+          "expected_outcome": "matched by name (short form expanded)"
+        },
+        {
+          "sno": 11,
+          "enrollment": "04319051724",
+          "name": "Anant Kesarwani",
+          "written_name": "Anant Kesarwani",
+          "case": "full_name",
+          "written": "31",
+          "expected_marks": 31,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 12,
+          "enrollment": "04419051724",
+          "name": "Kundan Kumar",
+          "written_name": "Kundan Kr.",
+          "case": "short_form",
+          "written": "28",
+          "expected_marks": 28,
+          "expected_outcome": "matched by name (short form expanded)"
+        },
+        {
+          "sno": 13,
+          "enrollment": "04519051724",
+          "name": "Ritu Sikarwar",
+          "written_name": "Ritu Sikarwar",
+          "case": "full_name",
+          "written": "40",
+          "expected_marks": 40,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 14,
+          "enrollment": "04619051724",
+          "name": "Chandan Misra",
+          "written_name": "Chandan Misra",
+          "case": "full_name",
+          "written": "25",
+          "expected_marks": 25,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 15,
+          "enrollment": "04719051724",
+          "name": "Trisha Verma",
+          "written_name": "Trisha Verma",
+          "case": "full_name",
+          "written": "21",
+          "expected_marks": 21,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 16,
+          "enrollment": "04819051724",
+          "name": "Ojas Sharma",
+          "written_name": "Ojas Sharma",
+          "case": "full_name",
+          "written": "26",
+          "expected_marks": 26,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 17,
+          "enrollment": "04919051724",
+          "name": "Paras Gupta",
+          "written_name": "Paras Gupta",
+          "case": "full_name",
+          "written": "15",
+          "expected_marks": 15,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 18,
+          "enrollment": "05019051724",
+          "name": "Harsh Vardhan",
+          "written_name": "Harsh Vardhan",
+          "case": "full_name",
+          "written": "29",
+          "expected_marks": 29,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 19,
+          "enrollment": "05119051724",
+          "name": "Rudraksh Mishra",
+          "written_name": "Rudraksh Mishra",
+          "case": "full_name",
+          "written": "22",
+          "expected_marks": 22,
+          "expected_outcome": "matched by name"
+        },
+        {
+          "sno": 20,
+          "enrollment": "05219051724",
+          "name": "Saumya Sindhu",
+          "written_name": "Saumya Sindhu",
+          "case": "full_name",
+          "written": "22",
+          "expected_marks": 22,
+          "expected_outcome": "matched by name"
+        }
+      ],
+      "size_bytes": 865325
+    },
+    "03_enrollment_only_phone_photo.jpg": {
+      "tests": "Phone photo at an angle with shadow, larger than the 5 MB API image limit, pixels stored sideways with EXIF orientation 6. Only enrollment numbers and marks.",
+      "columns": [
+        "enrollment",
+        "marks"
+      ],
+      "exif_orientation": 6,
+      "rows": [
+        {
+          "enrollment": "05319051724",
+          "name": "Somil Jain",
+          "written": "40",
+          "expected_marks": 40
+        },
+        {
+          "enrollment": "05419051724",
+          "name": "Ayaz Alam",
+          "written": "21",
+          "expected_marks": 21
+        },
+        {
+          "enrollment": "05519051724",
+          "name": "Sachin",
+          "written": "13",
+          "expected_marks": 13
+        },
+        {
+          "enrollment": "05619051724",
+          "name": "Shaurya Thakur",
+          "written": "25",
+          "expected_marks": 25
+        },
+        {
+          "enrollment": "05719051724",
+          "name": "Shaurya Shalin",
+          "written": "21",
+          "expected_marks": 21
+        },
+        {
+          "enrollment": "05819051724",
+          "name": "Pratham Gupta",
+          "written": "27",
+          "expected_marks": 27
+        },
+        {
+          "enrollment": "05919051724",
+          "name": "Samridh Kandwal",
+          "written": "35",
+          "expected_marks": 35
+        },
+        {
+          "enrollment": "06019051724",
+          "name": "Mehak Srivastava",
+          "written": "18",
+          "expected_marks": 18
+        },
+        {
+          "enrollment": "06119051724",
+          "name": "Ritika Baral",
+          "written": "31",
+          "expected_marks": 31
+        },
+        {
+          "enrollment": "06319051724",
+          "name": "Sanket Jain",
+          "written": "23",
+          "expected_marks": 23
+        },
+        {
+          "enrollment": "06419051724",
+          "name": "Haroon Arora",
+          "written": "30",
+          "expected_marks": 30
+        },
+        {
+          "enrollment": "06519051724",
+          "name": "Vasvi Jain",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "enrollment": "06719051724",
+          "name": "Aayan Khan",
+          "written": "36",
+          "expected_marks": 36
+        },
+        {
+          "enrollment": "06819051724",
+          "name": "Rishank Kalra",
+          "written": "33",
+          "expected_marks": 33
+        },
+        {
+          "enrollment": "06919051724",
+          "name": "Mahi Yadav",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "enrollment": "07019051724",
+          "name": "Udbhav Bhatia",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "enrollment": "07119051724",
+          "name": "Tanmay Prakash Singh",
+          "written": "40",
+          "expected_marks": 40
+        },
+        {
+          "enrollment": "07219051724",
+          "name": "Arti",
+          "written": "34",
+          "expected_marks": 34
+        },
+        {
+          "enrollment": "07419051724",
+          "name": "Aaditya Jain",
+          "written": "19",
+          "expected_marks": 19
+        },
+        {
+          "enrollment": "07519051724",
+          "name": "Nimit Khattar",
+          "written": "13",
+          "expected_marks": 13
+        },
+        {
+          "enrollment": "07619051724",
+          "name": "Aman Kumar",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "enrollment": "07719051724",
+          "name": "Anjita Kumari",
+          "written": "37",
+          "expected_marks": 37
+        },
+        {
+          "enrollment": "07819051724",
+          "name": "Maheen Faiyaz",
+          "written": "32",
+          "expected_marks": 32
+        },
+        {
+          "enrollment": "07919051724",
+          "name": "Lakshay Jain",
+          "written": "25",
+          "expected_marks": 25
+        },
+        {
+          "enrollment": "08019051724",
+          "name": "Aashna Anand",
+          "written": "16",
+          "expected_marks": 16
+        },
+        {
+          "enrollment": "08119051724",
+          "name": "Tanishk Chamoli",
+          "written": "22",
+          "expected_marks": 22
+        },
+        {
+          "enrollment": "08219051724",
+          "name": "Garv",
+          "written": "38",
+          "expected_marks": 38
+        },
+        {
+          "enrollment": "08319051724",
+          "name": "Aaditya Kumar Singh",
+          "written": "25",
+          "expected_marks": 25
+        },
+        {
+          "enrollment": "08419051724",
+          "name": "Aryan Puri",
+          "written": "36",
+          "expected_marks": 36
+        },
+        {
+          "enrollment": "08619051724",
+          "name": "Himanshu Ranjan",
+          "written": "26",
+          "expected_marks": 26
+        }
+      ],
+      "size_bytes": 8731245
+    },
+    "04_two_photos_page1.jpg + 04_two_photos_page2.jpg": {
+      "tests": "One class list photographed in two parts; both photos should become one batch of 40.",
+      "columns": [
+        "enrollment",
+        "name",
+        "marks"
+      ],
+      "rows": [
+        {
+          "sno": 1,
+          "enrollment": "08719051724",
+          "name": "Vimal Kumar Thakur",
+          "written": "19",
+          "expected_marks": 19,
+          "photo": 1
+        },
+        {
+          "sno": 2,
+          "enrollment": "08919051724",
+          "name": "Harshit Mittal",
+          "written": "24",
+          "expected_marks": 24,
+          "photo": 1
+        },
+        {
+          "sno": 3,
+          "enrollment": "09019051724",
+          "name": "Deepanshu Aggarwal",
+          "written": "33",
+          "expected_marks": 33,
+          "photo": 1
+        },
+        {
+          "sno": 4,
+          "enrollment": "09119051724",
+          "name": "Avi Choudhary",
+          "written": "25",
+          "expected_marks": 25,
+          "photo": 1
+        },
+        {
+          "sno": 5,
+          "enrollment": "09219051724",
+          "name": "Rishi Maheshwari",
+          "written": "19",
+          "expected_marks": 19,
+          "photo": 1
+        },
+        {
+          "sno": 6,
+          "enrollment": "09319051724",
+          "name": "Harshvardhan Rawat",
+          "written": "26",
+          "expected_marks": 26,
+          "photo": 1
+        },
+        {
+          "sno": 7,
+          "enrollment": "09419051724",
+          "name": "Azmat Hussain",
+          "written": "6",
+          "expected_marks": 6,
+          "photo": 1
+        },
+        {
+          "sno": 8,
+          "enrollment": "09519051724",
+          "name": "Lakshya",
+          "written": "32",
+          "expected_marks": 32,
+          "photo": 1
+        },
+        {
+          "sno": 9,
+          "enrollment": "09619051724",
+          "name": "Sourav Mahto",
+          "written": "12",
+          "expected_marks": 12,
+          "photo": 1
+        },
+        {
+          "sno": 10,
+          "enrollment": "09719051724",
+          "name": "Mohd Shehjan",
+          "written": "23",
+          "expected_marks": 23,
+          "photo": 1
+        },
+        {
+          "sno": 11,
+          "enrollment": "09819051724",
+          "name": "Mohd Huzaifa Ansari",
+          "written": "22",
+          "expected_marks": 22,
+          "photo": 1
+        },
+        {
+          "sno": 12,
+          "enrollment": "09919051724",
+          "name": "Simant Pandit",
+          "written": "19",
+          "expected_marks": 19,
+          "photo": 1
+        },
+        {
+          "sno": 13,
+          "enrollment": "10019051724",
+          "name": "Ayushi Singh",
+          "written": "28",
+          "expected_marks": 28,
+          "photo": 1
+        },
+        {
+          "sno": 14,
+          "enrollment": "10119051724",
+          "name": "Dhruv",
+          "written": "30",
+          "expected_marks": 30,
+          "photo": 1
+        },
+        {
+          "sno": 15,
+          "enrollment": "10219051724",
+          "name": "Nikhil Gupta",
+          "written": "29",
+          "expected_marks": 29,
+          "photo": 1
+        },
+        {
+          "sno": 16,
+          "enrollment": "10319051724",
+          "name": "Yuganshi",
+          "written": "19",
+          "expected_marks": 19,
+          "photo": 1
+        },
+        {
+          "sno": 17,
+          "enrollment": "10419051724",
+          "name": "Gaurav",
+          "written": "30",
+          "expected_marks": 30,
+          "photo": 1
+        },
+        {
+          "sno": 18,
+          "enrollment": "10619051724",
+          "name": "Rishav Rajora",
+          "written": "31",
+          "expected_marks": 31,
+          "photo": 1
+        },
+        {
+          "sno": 19,
+          "enrollment": "10819051724",
+          "name": "Gaurav Drall",
+          "written": "27",
+          "expected_marks": 27,
+          "photo": 1
+        },
+        {
+          "sno": 20,
+          "enrollment": "10919051724",
+          "name": "Utkarsh Pasahan",
+          "written": "25",
+          "expected_marks": 25,
+          "photo": 1
+        },
+        {
+          "sno": 21,
+          "enrollment": "11019051724",
+          "name": "Nikhil Tiwari",
+          "written": "33",
+          "expected_marks": 33,
+          "photo": 2
+        },
+        {
+          "sno": 22,
+          "enrollment": "11119051724",
+          "name": "Riya Badalia",
+          "written": "20",
+          "expected_marks": 20,
+          "photo": 2
+        },
+        {
+          "sno": 23,
+          "enrollment": "11219051724",
+          "name": "Ibrahim Ahmad",
+          "written": "30",
+          "expected_marks": 30,
+          "photo": 2
+        },
+        {
+          "sno": 24,
+          "enrollment": "11419051724",
+          "name": "Akshat Singh",
+          "written": "22",
+          "expected_marks": 22,
+          "photo": 2
+        },
+        {
+          "sno": 25,
+          "enrollment": "11519051724",
+          "name": "Akshit Sharma",
+          "written": "18",
+          "expected_marks": 18,
+          "photo": 2
+        },
+        {
+          "sno": 26,
+          "enrollment": "11619051724",
+          "name": "Prajjwal Kumar Shah",
+          "written": "25",
+          "expected_marks": 25,
+          "photo": 2
+        },
+        {
+          "sno": 27,
+          "enrollment": "11719051724",
+          "name": "Harleen Kaur",
+          "written": "27",
+          "expected_marks": 27,
+          "photo": 2
+        },
+        {
+          "sno": 28,
+          "enrollment": "11819051724",
+          "name": "Piyush",
+          "written": "26",
+          "expected_marks": 26,
+          "photo": 2
+        },
+        {
+          "sno": 29,
+          "enrollment": "11919051724",
+          "name": "Md Arman",
+          "written": "40",
+          "expected_marks": 40,
+          "photo": 2
+        },
+        {
+          "sno": 30,
+          "enrollment": "12019051724",
+          "name": "Priya Yadav",
+          "written": "28",
+          "expected_marks": 28,
+          "photo": 2
+        },
+        {
+          "sno": 31,
+          "enrollment": "12119051724",
+          "name": "Yogita",
+          "written": "27",
+          "expected_marks": 27,
+          "photo": 2
+        },
+        {
+          "sno": 32,
+          "enrollment": "12219051724",
+          "name": "Vaibhav",
+          "written": "18",
+          "expected_marks": 18,
+          "photo": 2
+        },
+        {
+          "sno": 33,
+          "enrollment": "12319051724",
+          "name": "Aditya Singh",
+          "written": "27",
+          "expected_marks": 27,
+          "photo": 2
+        },
+        {
+          "sno": 34,
+          "enrollment": "12419051724",
+          "name": "Jatin Sehrawat",
+          "written": "30",
+          "expected_marks": 30,
+          "photo": 2
+        },
+        {
+          "sno": 35,
+          "enrollment": "12519051724",
+          "name": "Mohd Asim",
+          "written": "23",
+          "expected_marks": 23,
+          "photo": 2
+        },
+        {
+          "sno": 36,
+          "enrollment": "12619051724",
+          "name": "Rohan Sarao",
+          "written": "12",
+          "expected_marks": 12,
+          "photo": 2
+        },
+        {
+          "sno": 37,
+          "enrollment": "12719051724",
+          "name": "Prince Lohia",
+          "written": "40",
+          "expected_marks": 40,
+          "photo": 2
+        },
+        {
+          "sno": 38,
+          "enrollment": "12819051724",
+          "name": "Rohit Kasotia",
+          "written": "26",
+          "expected_marks": 26,
+          "photo": 2
+        },
+        {
+          "sno": 39,
+          "enrollment": "12919051724",
+          "name": "Tej Yadav",
+          "written": "30",
+          "expected_marks": 30,
+          "photo": 2
+        },
+        {
+          "sno": 40,
+          "enrollment": "13019051724",
+          "name": "Adesh Kumar Ashutosh",
+          "written": "23",
+          "expected_marks": 23,
+          "photo": 2
+        }
+      ],
+      "size_bytes": 1785088
+    },
+    "05_messy_corrections_photo.jpg": {
+      "tests": "Struck-out value with a correction, AB, a half mark, an illegible scrawl, a mark above the maximum, a blank cell and a duplicate student.",
+      "columns": [
+        "enrollment",
+        "name",
+        "marks"
+      ],
+      "rows": [
+        {
+          "sno": 1,
+          "enrollment": "13119051724",
+          "name": "Vansh",
+          "case": "corrected",
+          "written": "23 struck out, 28",
+          "expected_marks": 28,
+          "expected_outcome": "ready (value 28; flag for review is acceptable)"
+        },
+        {
+          "sno": 2,
+          "enrollment": "13219051724",
+          "name": "Yashwardhan Singh",
+          "case": "normal",
+          "written": "27",
+          "expected_marks": 27,
+          "expected_outcome": "ready"
+        },
+        {
+          "sno": 3,
+          "enrollment": "50119051724",
+          "name": "Katyayni Singh",
+          "case": "absent",
+          "written": "AB",
+          "expected_marks": null,
+          "expected_outcome": "absent"
+        },
+        {
+          "sno": 4,
+          "enrollment": "51119051724",
+          "name": "Adarsh Agrawal",
+          "case": "normal",
+          "written": "29",
+          "expected_marks": 29,
+          "expected_outcome": "ready"
+        },
+        {
+          "sno": 5,
+          "enrollment": "51219051724",
+          "name": "Raghav Sharma",
+          "case": "half",
+          "written": "17.5",
+          "expected_marks": 17.5,
+          "expected_outcome": "ready if half marks are allowed"
+        },
+        {
+          "sno": 6,
+          "enrollment": "51319051724",
+          "name": "Vivek Tripathi",
+          "case": "illegible",
+          "written": null,
+          "expected_marks": null,
+          "expected_outcome": "held for review (the reader must not guess)"
+        },
+        {
+          "sno": 7,
+          "enrollment": "51419051724",
+          "name": "Sanjana Kumari",
+          "case": "normal",
+          "written": "23",
+          "expected_marks": 23,
+          "expected_outcome": "ready"
+        },
+        {
+          "sno": 8,
+          "enrollment": "51519051724",
+          "name": "Unnati Sharma",
+          "case": "over_max",
+          "written": "45",
+          "expected_marks": 45,
+          "expected_outcome": "invalid: 45 is above the maximum of 40"
+        },
+        {
+          "sno": 9,
+          "enrollment": "51619051724",
+          "name": "Yashika",
+          "case": "normal",
+          "written": "29",
+          "expected_marks": 29,
+          "expected_outcome": "ready"
+        },
+        {
+          "sno": 10,
+          "enrollment": "51719051724",
+          "name": "Ankit Raj",
+          "case": "blank",
+          "written": "",
+          "expected_marks": null,
+          "expected_outcome": "flagged: no marks written"
+        },
+        {
+          "sno": 11,
+          "enrollment": "51919051724",
+          "name": "Archit Kumar",
+          "case": "normal",
+          "written": "37",
+          "expected_marks": 37,
+          "expected_outcome": "ready"
+        },
+        {
+          "sno": 12,
+          "enrollment": "00119051724",
+          "name": "Bhavya Jain",
+          "case": "normal",
+          "written": "22",
+          "expected_marks": 22,
+          "expected_outcome": "ready"
+        },
+        {
+          "sno": 13,
+          "enrollment": "13119051724",
+          "name": "Vansh",
+          "case": "duplicate",
+          "written": "23",
+          "expected_marks": 23,
+          "expected_outcome": "duplicate of row 1 - flagged"
+        }
+      ],
+      "size_bytes": 994707
+    },
+    "06_printed_register_scan.pdf": {
+      "tests": "Printed award list with marks written in pen, scanned to PDF.",
+      "columns": [
+        "enrollment",
+        "name",
+        "marks"
+      ],
+      "rows": [
+        {
+          "sno": 1,
+          "enrollment": "11619051724",
+          "name": "Prajjwal Kumar Shah",
+          "written": "13",
+          "expected_marks": 13
+        },
+        {
+          "sno": 2,
+          "enrollment": "11719051724",
+          "name": "Harleen Kaur",
+          "written": "32",
+          "expected_marks": 32
+        },
+        {
+          "sno": 3,
+          "enrollment": "11819051724",
+          "name": "Piyush",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "sno": 4,
+          "enrollment": "11919051724",
+          "name": "Md Arman",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "sno": 5,
+          "enrollment": "12019051724",
+          "name": "Priya Yadav",
+          "written": "22",
+          "expected_marks": 22
+        },
+        {
+          "sno": 6,
+          "enrollment": "12119051724",
+          "name": "Yogita",
+          "written": "28",
+          "expected_marks": 28
+        },
+        {
+          "sno": 7,
+          "enrollment": "12219051724",
+          "name": "Vaibhav",
+          "written": "40",
+          "expected_marks": 40
+        },
+        {
+          "sno": 8,
+          "enrollment": "12319051724",
+          "name": "Aditya Singh",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "sno": 9,
+          "enrollment": "12419051724",
+          "name": "Jatin Sehrawat",
+          "written": "30",
+          "expected_marks": 30
+        },
+        {
+          "sno": 10,
+          "enrollment": "12519051724",
+          "name": "Mohd Asim",
+          "written": "29",
+          "expected_marks": 29
+        },
+        {
+          "sno": 11,
+          "enrollment": "12619051724",
+          "name": "Rohan Sarao",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "sno": 12,
+          "enrollment": "12719051724",
+          "name": "Prince Lohia",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "sno": 13,
+          "enrollment": "12819051724",
+          "name": "Rohit Kasotia",
+          "written": "26",
+          "expected_marks": 26
+        },
+        {
+          "sno": 14,
+          "enrollment": "12919051724",
+          "name": "Tej Yadav",
+          "written": "18",
+          "expected_marks": 18
+        },
+        {
+          "sno": 15,
+          "enrollment": "13019051724",
+          "name": "Adesh Kumar Ashutosh",
+          "written": "35",
+          "expected_marks": 35
+        },
+        {
+          "sno": 16,
+          "enrollment": "13119051724",
+          "name": "Vansh",
+          "written": "36",
+          "expected_marks": 36
+        },
+        {
+          "sno": 17,
+          "enrollment": "13219051724",
+          "name": "Yashwardhan Singh",
+          "written": "19",
+          "expected_marks": 19
+        },
+        {
+          "sno": 18,
+          "enrollment": "50119051724",
+          "name": "Katyayni Singh",
+          "written": "34",
+          "expected_marks": 34
+        },
+        {
+          "sno": 19,
+          "enrollment": "51119051724",
+          "name": "Adarsh Agrawal",
+          "written": "27",
+          "expected_marks": 27
+        },
+        {
+          "sno": 20,
+          "enrollment": "51219051724",
+          "name": "Raghav Sharma",
+          "written": "25",
+          "expected_marks": 25
+        }
+      ],
+      "size_bytes": 403071
+    },
+    "07_typed_list_screenshot.png": {
+      "tests": "A phone screenshot (PNG) of a typed list with only names and marks; students must be matched by name.",
+      "columns": [
+        "name",
+        "marks"
+      ],
+      "rows": [
+        {
+          "sno": 1,
+          "enrollment": "07019051724",
+          "name": "Udbhav Bhatia",
+          "written_name": "Udbhav Bhatia",
+          "written": "16",
+          "expected_marks": 16
+        },
+        {
+          "sno": 2,
+          "enrollment": "07119051724",
+          "name": "Tanmay Prakash Singh",
+          "written_name": "Tanmay Prakash Singh",
+          "written": "9",
+          "expected_marks": 9
+        },
+        {
+          "sno": 3,
+          "enrollment": "07219051724",
+          "name": "Arti",
+          "written_name": "Arti",
+          "written": "21",
+          "expected_marks": 21
+        },
+        {
+          "sno": 4,
+          "enrollment": "07419051724",
+          "name": "Aaditya Jain",
+          "written_name": "Aaditya Jain",
+          "written": "32",
+          "expected_marks": 32
+        },
+        {
+          "sno": 5,
+          "enrollment": "07519051724",
+          "name": "Nimit Khattar",
+          "written_name": "Nimit Khattar",
+          "written": "35",
+          "expected_marks": 35
+        },
+        {
+          "sno": 6,
+          "enrollment": "07619051724",
+          "name": "Aman Kumar",
+          "written_name": "Aman Kumar",
+          "written": "14",
+          "expected_marks": 14
+        },
+        {
+          "sno": 7,
+          "enrollment": "07719051724",
+          "name": "Anjita Kumari",
+          "written_name": "Anjita Kumari",
+          "written": "29",
+          "expected_marks": 29
+        },
+        {
+          "sno": 8,
+          "enrollment": "07819051724",
+          "name": "Maheen Faiyaz",
+          "written_name": "Maheen Faiyaz",
+          "written": "29",
+          "expected_marks": 29
+        },
+        {
+          "sno": 9,
+          "enrollment": "07919051724",
+          "name": "Lakshay Jain",
+          "written_name": "Lakshay Jain",
+          "written": "25",
+          "expected_marks": 25
+        },
+        {
+          "sno": 10,
+          "enrollment": "08019051724",
+          "name": "Aashna Anand",
+          "written_name": "Aashna Anand",
+          "written": "15",
+          "expected_marks": 15
+        },
+        {
+          "sno": 11,
+          "enrollment": "08119051724",
+          "name": "Tanishk Chamoli",
+          "written_name": "Tanishk Chamoli",
+          "written": "33",
+          "expected_marks": 33
+        },
+        {
+          "sno": 12,
+          "enrollment": "08219051724",
+          "name": "Garv",
+          "written_name": "Garv",
+          "written": "19",
+          "expected_marks": 19
+        },
+        {
+          "sno": 13,
+          "enrollment": "08319051724",
+          "name": "Aaditya Kumar Singh",
+          "written_name": "Aaditya Kumar Singh",
+          "written": "37",
+          "expected_marks": 37
+        },
+        {
+          "sno": 14,
+          "enrollment": "08419051724",
+          "name": "Aryan Puri",
+          "written_name": "Aryan Puri",
+          "written": "21",
+          "expected_marks": 21
+        },
+        {
+          "sno": 15,
+          "enrollment": "08619051724",
+          "name": "Himanshu Ranjan",
+          "written_name": "Himanshu Ranjan",
+          "written": "26",
+          "expected_marks": 26
+        }
+      ],
+      "size_bytes": 107061
+    }
+  }
+}

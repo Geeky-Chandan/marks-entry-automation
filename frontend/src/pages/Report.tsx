@@ -9,6 +9,7 @@ import { Spinner, StatTile } from '../components/ui/Feedback'
 import { StatusPill } from '../components/ui/StatusPill'
 import { useReport, useValidationReport } from '../hooks/queries'
 import { formatDateTime, formatMarks, shortHash } from '../lib/format'
+import { matchMethodLabel, MISSING } from '../lib/rows'
 
 export function ReportPage() {
   const { batchId } = useParams()
@@ -152,14 +153,14 @@ export function ReportPage() {
                 <tr key={row.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-2 font-mono text-[11px] text-ink-300">{row.row_number}</td>
                   <td className="px-4 py-2 font-mono text-[12px] text-ink">
-                    {row.matched_enrollment ?? row.raw_enrollment ?? '—'}
+                    {row.matched_enrollment || row.raw_enrollment || MISSING}
                   </td>
-                  <td className="px-4 py-2 text-ink">{row.matched_name ?? row.raw_name}</td>
+                  <td className="px-4 py-2 text-ink">{row.matched_name || row.raw_name || MISSING}</td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums text-ink">
                     {formatMarks(row.parsed_marks, row.is_absent)}
                   </td>
                   <td className="px-4 py-2 text-[12px] text-ink-500">
-                    {row.match_method.replace(/_/g, ' ').toLowerCase()}
+                    {matchMethodLabel(row.match_method)}
                   </td>
                   <td className="px-4 py-2"><StatusPill status={row.final_status} /></td>
                   <td className="px-4 py-2 max-w-[16rem] truncate text-[12px] text-ink-500">
