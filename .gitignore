@@ -28,3 +28,6 @@ backend/artifacts/branding/*
 
 # Screenshots extension/test_extension_e2e.py writes to the working directory
 /extension-*.png
+
+# Demo video output (published on YouTube, not committed)
+demo-video/

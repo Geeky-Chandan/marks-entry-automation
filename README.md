@@ -36,8 +36,27 @@
 </p>
 
 <!-- DEMO_GIF -->
+<a href="#demo-video"><img src="docs/media/demo.gif" alt="Paper sheet read offline, a dry run under chaos, the engine filling the portal, and a live submission read back" width="860"></a>
 
 </div>
+
+## Demo video
+
+A 6-minute tour of every feature: the web app, paper sheets read offline, a dry run against the chaos portal, the Chrome extension, a live submission with read-back, and the university portal itself. <!-- VIDEO_URL -->
+
+| Time | Chapter |
+|---|---|
+| 00:00 | Website tour |
+| 00:23 | Master data |
+| 00:33 | Spreadsheet upload |
+| 01:09 | Paper sheets, read offline |
+| 02:02 | Automation: dry run under chaos |
+| 02:56 | Chrome extension |
+| 03:53 | Live submission + reconciliation |
+| 04:41 | Console, profiles, reports, audit |
+| 05:15 | The university portal |
+
+The recording is reproducible: [`scripts/demo/`](scripts/demo/) prepares the data, records every scene with Playwright and cuts the video with ffmpeg.
 
 ## Why
 
@@ -196,6 +215,18 @@ Many teachers still keep marks on paper. Photograph the sheet, or scan it to PDF
 
 <!-- PAPER_ACCURACY -->
 
+**Measured on the sample sheets** with `docs/sample-data/paper/check_scan.py` against a running server (8 pages, 163 rows):
+
+| Sheet | Rows read | Marks right | Right student | Flagged for a person |
+|---|---:|---:|---:|---:|
+| 03 enrollment only, tilted phone photo (8.3 MB, stored sideways) | 30/30 | 30/30 | 30/30 | 0 |
+| 04 one class list in two photos (one batch) | 40/40 | 40/40 | 40/40 | 1 |
+| 05 messy: struck-out value, AB, 17.5, scrawl, 45 > 40, blank, duplicate | 13/13 | 13/13 | 9 placed, rest held by design | 2 |
+| 06 printed register, pen marks, PDF | 20/20 | 20/20 | 20/20 | 1 |
+| 07 phone screenshot, names only | 15/15 | 15/15 | 15/15 | 0 |
+
+The clean scan (01) and the names-only sheet (02) are scored the same way by `backend/test_ocr_engine.py`. Across every sheet: **0 marks put on a wrong student, and nothing unsafe let through.** Reading takes about 6 to 30 s per page on a laptop CPU.
+
 The seven sample sheets (a clean scan, names only, a sideways phone photo, one list in two photos, a messy sheet with corrections, a printed register as PDF, a phone screenshot) and their ground truth are in [docs/sample-data/paper/](docs/sample-data/paper/).
 
 ## Screenshots
@@ -203,6 +234,14 @@ The seven sample sheets (a clean scan, names only, a sideways phone photo, one l
 <!-- SCREENSHOTS_START -->
 
 <table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/paper-sheet-two-photos.png" alt="Two phone photos of a handwritten list read into one batch" width="100%"><br><b>Paper sheet, two phone photos, one batch.</b><br><sub>40 rows read offline; the one unsure name is held with its handwriting shown.</sub></td>
+<td width="50%" valign="top"><img src="docs/images/paper-sheet-handwriting-review.png" alt="Messy sheet with the handwriting shown next to each value read" width="100%"><br><b>Messy sheet, checked against the paper.</b><br><sub>Struck-out values, AB, half marks and scrawls are flagged, never guessed.</sub></td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/spreadsheet-validation.png" alt="Validation of an uploaded spreadsheet" width="100%"><br><b>Spreadsheet validation.</b><br><sub>Blanks, bad formats, duplicates, unusual fractions and statistical outliers, row by row.</sub></td>
+<td valign="top"><img src="docs/images/university-portal-records.png" alt="The portal's acknowledgement after the engine submitted" width="100%"><br><b>The university portal after submission.</b><br><sub>126 entries recorded with an acknowledgement reference, then read back by the engine.</sub></td>
+</tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/run-page-dry-run.png" alt="Run page of a dry run against the chaos-mode portal" width="100%"><br><b>Run page, dry run under chaos.</b><br><sub>Retries, heals, re-logins, pages and per-row time; the step timeline slowest first, with a re-login nested under the step it interrupted; evidence per record and the Playwright trace.</sub></td>
 <td width="50%" valign="top"><img src="docs/images/extension-side-panel-fill.png" alt="Chrome extension side panel during a fill" width="100%"><br><b>Chrome extension mid-fill.</b><br><sub>The content script types into the live sheet and reads each value back (green means matched). The side panel shows the page, timing, heals and the event log.</sub></td>
@@ -233,7 +272,7 @@ The seven sample sheets (a clean scan, names only, a sideways phone photo, one l
 | Web app | React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, Zustand, SheetJS |
 | Chrome extension | Manifest V3 in plain JavaScript, no build step: service worker, side panel, content scripts, `chrome.storage`, `chrome.alarms` |
 | Mock portal | FastAPI and Jinja2, with a seeded chaos mode |
-| CI | GitHub Actions, four jobs: backend unit, frontend, extension, integration |
+| CI | GitHub Actions, five jobs: backend unit, paper sheets (OCR), frontend, extension, integration |
 
 ## Quick start
 
@@ -321,7 +360,7 @@ curl -s -X POST -H 'X-Sync-Token: mock-portal-sync' -H 'Content-Type: applicatio
 
 ## Tests and CI
 
-Every suite prints one `PASS` or `FAIL` line per check. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs them on `ubuntu-latest` in four jobs, and a step fails on a non-zero exit, on any `FAIL` line, or when no `PASS` line was printed ([`run-suite.sh`](.github/scripts/run-suite.sh)).
+Every suite prints one `PASS` or `FAIL` line per check. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs them on `ubuntu-latest` in five jobs, and a step fails on a non-zero exit, on any `FAIL` line, or when no `PASS` line was printed ([`run-suite.sh`](.github/scripts/run-suite.sh)).
 
 <!-- TEST_COUNTS_START -->
 
@@ -329,14 +368,16 @@ Every suite prints one `PASS` or `FAIL` line per check. [`.github/workflows/ci.y
 |---|---:|---|---|
 | `backend/test_engine_unit.py` | 318 | Retry and recovery budgets, circuit breaker, locator healing and escaping, pagination, accepted saves, re-login, queue claims, crash recovery, on a fixture portal with scripted faults | backend-unit |
 | `backend/test_api_guards.py` | 149 | Run lifecycle rules, concurrent starts, `SHEET_BUSY`, stream tokens, trace and video access, secret masking | backend-unit |
+| `backend/test_name_or_enrollment.py` | 158 | Names-only and enrollment-only sheets, short forms (Kr., Mohd.), initials, ambiguous names, two rows on one student | backend-unit |
 | `mock-portal/test_mock_portal.py` | 89 | The chaos portal: paging, drafts, 503s, session expiry, dynamic ids, CSRF, seeds | backend-unit |
-| `backend/test_ocr_engine.py` | 275 | Offline OCR: marks, enrollment and name clean-up, layout, rotation, PDFs, error messages, and every sample sheet scored against its ground truth | not in CI yet |
+| `backend/test_ocr_engine.py` | 275 | Offline OCR: marks, enrollment and name clean-up, layout, rotation, PDFs, error messages, every sample sheet scored against its ground truth | paper-sheets |
+| `backend/test_paper_scan.py` | 168 | `POST /api/scan`: multi-photo sheets, handwriting snippets, limits, errors, the old alias | paper-sheets |
 | `npx tsc --noEmit`, `npx vite build` | 0 errors | Type-check and production build | frontend |
-| `frontend/src/test/run-tests.mjs` | 58 | Web app logic in Node | frontend |
-| `frontend/src/test/test_web_ui.py` | 63 | Run, dashboard, verification and profile pages in Chromium against a fake API | frontend |
+| `frontend/src/test/run-tests.mjs` | 101 | Web app logic in Node | frontend |
+| `frontend/src/test/test_web_ui.py` | 120 | Upload (spreadsheet and paper), run, dashboard, verification and profile pages in Chromium against a fake API | frontend |
 | `node --check`, `extension/scripts/package.py` | 19 files | Syntax of every extension script; manifest 2.1.0 and the store zip | extension |
 | `extension/test_extension_units.py` | 185 | Locators, recorder, outbox, run controller, submit guard, with in-test servers | extension |
-| `backend/test_end_to_end.py` | 53 | Upload, validation, matching, approval, dry and live run | integration |
+| `backend/test_end_to_end.py` | 54 | Upload, validation, matching, approval, dry and live run | integration |
 | `backend/test_recovery_and_reports.py` | 29 | Security, resume and retry, reports | integration |
 | `backend/test_extension_api.py` | 17 | Extension backend contract | integration |
 | `backend/test_rules_and_reports.py` | 20 | Configurable rules, unmatched report | integration |
@@ -345,7 +386,7 @@ Every suite prints one `PASS` or `FAIL` line per check. [`.github/workflows/ci.y
 | `extension/test_extension_v2.py` | 27 | Pagination, dynamic ids, session expiry, offline outbox, Teach mode | integration |
 | `test_automation_api.py --interrupt-prepare` / `--interrupt-check` | 1 + 7 | Fake a dead worker, wait for the recovery sweep, resume | integration |
 
-**1,445 checks in all.** The CI suites' 1,170 come from the last full pass on a fresh stack, which ended with 0 tracebacks, 0 ERROR lines and 0 HTTP 500s in both server logs (the integration job checks that too). The OCR suite's 275 run outside CI for now, and one of them is a speed check (each phone photo read in 45 s or less) that depends on the machine.
+**1,872 checks in all**, every one of them run by the 5-job GitHub Actions workflow on each push. The last full local pass on a fresh stack ended with 0 tracebacks, 0 ERROR lines and 0 HTTP 500s in both server logs (the integration job checks that too).
 
 <!-- TEST_COUNTS_END -->
 
